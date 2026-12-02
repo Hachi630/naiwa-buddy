@@ -33,8 +33,18 @@ BUBBLE_H = 80
 WIN_W = 260
 SLEEPY_AFTER = 120.0  # 多少秒没人理它就可能睡着
 LAUGH_FILE = ASSETS / "laugh.mp3"
-LAUGH_SHORT_MS = 2500  # 平时只放笑声开头这么长（毫秒），"哈哈大笑"才放完整版
-CLICK_LAUGH_CHANCE = 0.5  # 点它时笑出声的概率
+VOICE_DIR = ASSETS / "voice"
+CLICK_LAUGH_CHANCE = 0.4   # 点它时哈哈大笑的概率
+CLICK_VOICE_CHANCE = 0.35  # 点它时说一句配音的概率（剩下的就是普通对话框）
+
+# 配音用在哪：改这里就能换。文件在 assets/voice/ 下，不用写 .mp3
+VOICES = {
+    "click": ["gagadilaxia", "andi"],  # 点它时随机说
+    "remind": "ganbadie",              # 休息提醒（配合练功姿势）
+    "sleep": "gajiaosei",              # 睡着时
+}
+# 右键"配音"菜单里显示的名字
+VOICE_NAMES = {"ganbadie": "干巴爹", "gajiaosei": "嘎觉睡", "gagadilaxia": "嘎嘎滴拉下", "andi": "俺滴"}
 
 LINES = [
     "奶。", "今天也是圆滚滚的一天", "别戳了，肚子会响", "我在审美积累",
@@ -93,7 +103,10 @@ class NaiwaPet(QWidget):
         self.setMouseTracking(True)
 
         self.cfg = load_config()
-        self.raw = {n: QPixmap(str(ASSETS / f"{n}.png")) for n in ("front", "back", "side", "side_right")}
+        self.raw = {n: QPixmap(str(ASSETS / f"{n}.png"))
+                    for n in ("front", "back", "side", "side_right", "cross_arms", "kungfu")}
+        self.raw_laugh, self.laugh_ms = self._load_sheet("laugh_sheet")
+        self.pose_name = "front"
         self.eyes = find_eyes(self.raw["front"].toImage())
         self._rescale()
 
@@ -139,12 +152,6 @@ class NaiwaPet(QWidget):
         self.audio.setVolume(self.cfg["volume"])
         self.player = QMediaPlayer(self)
         self.player.setAudioOutput(self.audio)
-        if LAUGH_FILE.exists():
-            self.player.setSource(QUrl.fromLocalFile(str(LAUGH_FILE)))
-        self.laugh_stop = QTimer(self)
-        self.laugh_stop.setSingleShot(True)
-        self.laugh_stop.timeout.connect(self.player.stop)
-        self.laugh_left = 0.0   # 笑的时候身体抖
 
         hour = datetime.now().hour
         greet = "早上好！" if 5 <= hour < 11 else "中午好～" if hour < 14 else "下午好" if hour < 18 else "晚上好"
@@ -157,9 +164,22 @@ class NaiwaPet(QWidget):
         except OSError:
             pass
 
+    @staticmethod
+    def _load_sheet(name: str) -> tuple[list[QPixmap], list[int]]:
+        """读取 cut_sprites.py 拼好的动画帧。"""
+        try:
+            meta = json.loads((ASSETS / f"{name}.json").read_text("utf-8"))
+        except (OSError, ValueError):
+            return [], []
+        sheet = QPixmap(str(ASSETS / f"{name}.png"))
+        w, h = meta["frame_w"], meta["frame_h"]
+        frames = [sheet.copy(i * w, 0, w, h) for i in range(meta["frames"])]
+        return frames, meta["durations_ms"]
+
     def _rescale(self) -> None:
         s = self.cfg["size"]
         self.pix = {n: p.scaledToHeight(int(p.height() * s), Qt.SmoothTransformation) for n, p in self.raw.items()}
+        self.laugh_frames = [p.scaledToHeight(int(p.height() * s), Qt.SmoothTransformation) for p in self.raw_laugh]
         self.pet_h = self.pix["front"].height()
         self.setFixedSize(WIN_W, self.pet_h + BUBBLE_H + 20)
 
@@ -191,20 +211,40 @@ class NaiwaPet(QWidget):
     def _touch(self) -> None:
         self.last_interact = time.time()
 
-    def laugh(self, full: bool = False) -> None:
-        """笑：眯眼 + 抖肚子，开着声音就放笑声。"""
-        secs = self.player.duration() / 1000 if full and self.player.duration() > 0 else LAUGH_SHORT_MS / 1000
-        self.laugh_left = secs
-        self.happy_left = max(self.happy_left, secs)
-        if not self.cfg["sound"] or not LAUGH_FILE.exists():
+    def play(self, path: Path) -> None:
+        """放一段声音（新的会打断旧的）。"""
+        if not self.cfg["sound"] or not path.exists():
             return
-        if self.player.playbackState() == QMediaPlayer.PlayingState and not full:
-            return  # 正在笑就不重头再来，免得吵
-        self.laugh_stop.stop()
-        self.player.setPosition(0)
+        self.player.stop()
+        self.player.setSource(QUrl.fromLocalFile(str(path)))
         self.player.play()
-        if not full:
-            self.laugh_stop.start(LAUGH_SHORT_MS)
+
+    def voice(self, name: str) -> None:
+        self.play(VOICE_DIR / f"{name}.mp3")
+
+    def pose(self, name: str, secs: float, text: str = "") -> None:
+        """摆个姿势：cross_arms（抱手臂）/ kungfu（练功）。"""
+        if self.state in ("drag", "fall"):
+            return
+        self.pose_name = name
+        self._set_state("pose", secs)
+        if text:
+            self.say(text, min(secs, 3))
+
+    def laugh(self) -> None:
+        """哈哈大笑：播放大笑动画 + 笑声。"""
+        if self.state in ("drag", "fall"):
+            return
+        if self.state == "laugh":
+            return  # 正在笑就不重头再来，免得吵
+        if not self.laugh_frames:   # 没有动画素材时退回眯眼
+            self.happy_left = 2.5
+            self.play(LAUGH_FILE)
+            return
+        # 动画循环到笑声放完（至少完整播一遍动画）
+        secs = max(sum(self.laugh_ms) / 1000, 3.5)
+        self._set_state("laugh", secs)
+        self.play(LAUGH_FILE)
 
     def _wake(self) -> bool:
         if self.state != "sleep":
@@ -223,7 +263,6 @@ class NaiwaPet(QWidget):
 
         self.bubble_left = max(0.0, self.bubble_left - dt)
         self.happy_left = max(0.0, self.happy_left - dt)
-        self.laugh_left = max(0.0, self.laugh_left - dt)
         if self.jump_t >= 0:
             self.jump_t = self.jump_t + dt if self.jump_t < 0.45 else -1
         if self.land_t >= 0:
@@ -255,10 +294,13 @@ class NaiwaPet(QWidget):
                 self.fy = ground
                 self.land_t = 0
                 if abs(self.vy) > 1200:
-                    self.say(random.choice(["哎哟", "好痛", "奶！！"]), 2)
                     self._love(-1)
-                self.vx = self.vy = 0
-                self._set_state("idle", random.uniform(1.5, 3))
+                    self.vx = self.vy = 0
+                    self._set_state("idle", 0)
+                    self.pose("cross_arms", 3.5, random.choice(["哼！", "摔疼了，不理你", "好痛"]))
+                else:
+                    self.vx = self.vy = 0
+                    self._set_state("idle", random.uniform(1.5, 3))
 
         elif self.state == "walk":
             self.cx += self.direction * WALK_SPEED * dt
@@ -290,6 +332,10 @@ class NaiwaPet(QWidget):
             if self.state_time > self.state_len:
                 self._set_state("idle", 2)
 
+        elif self.state in ("laugh", "pose"):
+            if self.state_time > self.state_len:
+                self._set_state("idle", random.uniform(1.5, 3))
+
         elif self.state in ("idle", "look_away"):
             if self.cfg["follow"] and self.state == "idle" and self.state_time > 0.8:
                 if abs(QCursor.pos().x() - self.cx) > 120:
@@ -308,8 +354,7 @@ class NaiwaPet(QWidget):
         hour = datetime.now().hour
         night = hour >= 23 or hour < 6
         if (idle_for > SLEEPY_AFTER and random.random() < 0.35) or (night and random.random() < 0.25):
-            self._set_state("sleep", random.uniform(25, 60))
-            self.say("呼……", 1.5)
+            self.fall_asleep(random.uniform(25, 60))
             return
         if night and not self.night_nagged:
             self.night_nagged = True
@@ -321,6 +366,10 @@ class NaiwaPet(QWidget):
             self._set_state("walk", random.uniform(3, 8))
         elif r < 0.62:
             self._set_state("look_away", random.uniform(2, 4))
+        elif r < 0.68:
+            self.pose("kungfu", random.uniform(3, 5), random.choice(["练功中，勿扰", "哈！", "看我的"]))
+        elif r < 0.74:
+            self.pose("cross_arms", random.uniform(3, 5), random.choice(["嗯哼", "我很酷", "……"]))
         else:
             self._set_state("idle", random.uniform(2, 5))
             if random.random() < 0.25:
@@ -338,6 +387,10 @@ class NaiwaPet(QWidget):
             pix = self.pix["side_right" if self.direction > 0 else "side"]
         elif self.state == "look_away":
             pix = self.pix["back"]
+        elif self.state == "laugh":
+            pix = self.laugh_frames[self._laugh_frame()]
+        elif self.state == "pose":
+            pix = self.pix[self.pose_name]
         else:
             pix, front = self.pix["front"], True
 
@@ -360,15 +413,14 @@ class NaiwaPet(QWidget):
         elif self.state == "eat":
             chew = math.sin(self.t * 18)
             sy, sx = 1 + chew * 0.03, 1 - chew * 0.025
+        elif self.state == "laugh":
+            pass  # 动画自己会动
+        elif self.state == "pose" and self.pose_name == "kungfu":
+            lift = abs(math.sin(self.t * 4)) * 3   # 扎马步微微起伏
         else:
             breath = math.sin(self.t * 2.2)
             sy, sx = 1 + breath * 0.015, 1 - breath * 0.012
 
-        if self.laugh_left > 0 and front:
-            shake = math.sin(self.t * 30)       # 笑得发抖
-            sy += abs(shake) * 0.04
-            sx -= abs(shake) * 0.02
-            tilt += math.sin(self.t * 11) * 4
         if self.jump_t >= 0:
             lift += math.sin(self.jump_t / 0.45 * math.pi) * 40
         if self.land_t >= 0:
@@ -395,6 +447,15 @@ class NaiwaPet(QWidget):
         self._draw_particles(p)
         if self.bubble_left > 0 and self.bubble_text:
             self._draw_bubble(p, foot.y() - pix.height() * sy)
+
+    def _laugh_frame(self) -> int:
+        total = sum(self.laugh_ms)
+        ms = (self.state_time * 1000) % total
+        for i, d in enumerate(self.laugh_ms):
+            if ms < d:
+                return i
+            ms -= d
+        return len(self.laugh_ms) - 1
 
     def _draw_eyes(self, p: QPainter, origin: QPointF, mode: str) -> None:
         s = self.cfg["size"]
@@ -480,15 +541,21 @@ class NaiwaPet(QWidget):
         if self.state == "sleep":
             self.say("嗯……（蹭蹭）", 2)
         else:
-            if self.state in ("walk", "follow", "look_away"):
+            if self.state in ("walk", "follow", "look_away", "pose"):
                 self._set_state("idle", 3)
             self.say(random.choice(["嘿嘿", "好舒服", "再摸摸", "奶～"]), 2)
-            self.laugh()
+            if random.random() < 0.5:
+                self.laugh()
+
+    def fall_asleep(self, secs: float) -> None:
+        self._set_state("sleep", secs)
+        self.say(random.choice(["呼……", "晚安……", "嘎觉睡"]), 1.8)
+        self.voice(VOICES["sleep"])
 
     def _remind(self) -> None:
         self._wake()
-        self.jump_t = 0
-        self.say(random.choice(REMIND_LINES), 6)
+        self.pose("kungfu", 6, "干巴爹！" + random.choice(REMIND_LINES))
+        self.voice(VOICES["remind"])
 
     # ---------- 鼠标 ----------
     def mousePressEvent(self, e) -> None:
@@ -540,11 +607,16 @@ class NaiwaPet(QWidget):
         elif not self._wake():
             self.jump_t = 0
             pool = LINES + (LOVE_LINES if self.cfg["affection"] >= 20 else [])
-            if self.state == "look_away":
+            if self.state in ("look_away", "pose"):
                 self._set_state("idle", 2)
-            if random.random() < CLICK_LAUGH_CHANCE:
+            r = random.random()
+            if r < CLICK_LAUGH_CHANCE:
                 self.say(random.choice(["哈哈哈哈", "嘿嘿嘿", "痒！"]), 2)
                 self.laugh()
+            elif r < CLICK_LAUGH_CHANCE + CLICK_VOICE_CHANCE:
+                name = random.choice(VOICES["click"])
+                self.say(VOICE_NAMES.get(name, "♪"), 2)
+                self.voice(name)
             else:
                 self.say(random.choice(pool))
         self.press_pos = None
@@ -571,10 +643,19 @@ class NaiwaPet(QWidget):
         if self.state == "sleep":
             m.addAction("叫醒它", self._wake)
         else:
-            m.addAction("哄它睡觉", lambda: (self._set_state("sleep", 40), self.say("晚安……", 1.5)))
+            m.addAction("哄它睡觉", lambda: self.fall_asleep(40))
 
         if self.state != "sleep":
-            m.addAction("哈哈大笑", lambda: (self.say("哈哈哈哈哈哈哈", 4), self.laugh(full=True)))
+            m.addAction("哈哈大笑", lambda: (self.say("哈哈哈哈哈哈哈", 3.5), self.laugh()))
+            pose_menu = m.addMenu("摆姿势")
+            pose_menu.addAction("练功", lambda: self.pose("kungfu", 5, "哈！"))
+            pose_menu.addAction("抱手臂", lambda: self.pose("cross_arms", 5, "嗯哼"))
+
+        voice_menu = m.addMenu("配音")
+        for f in sorted(VOICE_DIR.glob("*.mp3")):
+            label = VOICE_NAMES.get(f.stem, f.stem)
+            voice_menu.addAction(label, lambda n=f.stem, t=label: (self.say(t, 2), self.voice(n)))
+
         sound_menu = m.addMenu("声音")
         mute = QAction("开启声音", sound_menu, checkable=True, checked=self.cfg["sound"])
         mute.toggled.connect(self._toggle_sound)
