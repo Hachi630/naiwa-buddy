@@ -34,6 +34,8 @@ WIN_W = 260
 SLEEPY_AFTER = 120.0  # 多少秒没人理它就可能睡着
 LAUGH_FILE = ASSETS / "laugh.mp3"
 VOICE_DIR = ASSETS / "voice"
+LAUGH_SHORT_MS = 2650      # 平时笑多久（毫秒）：正好是大笑动画一轮；菜单"哈哈大笑"才放完整段
+LAUGH_FULL_FALLBACK_S = 10.0  # 关掉声音时，"哈哈大笑"的动画放多久
 CLICK_LAUGH_CHANCE = 0.4   # 点它时哈哈大笑的概率
 CLICK_VOICE_CHANCE = 0.35  # 点它时说一句配音的概率（剩下的就是普通对话框）
 
@@ -152,6 +154,7 @@ class NaiwaPet(QWidget):
         self.audio.setVolume(self.cfg["volume"])
         self.player = QMediaPlayer(self)
         self.player.setAudioOutput(self.audio)
+        self.player.mediaStatusChanged.connect(self._on_media_status)
 
         hour = datetime.now().hour
         greet = "早上好！" if 5 <= hour < 11 else "中午好～" if hour < 14 else "下午好" if hour < 18 else "晚上好"
@@ -192,6 +195,9 @@ class NaiwaPet(QWidget):
         self.move(int(self.cx - WIN_W / 2), int(self.fy - self.height()))
 
     def _set_state(self, s: str, length: float) -> None:
+        # 笑完（或者笑到一半被拎起来）就把笑声停掉
+        if self.state == "laugh" and s != "laugh" and self._playing_laugh():
+            self.player.stop()
         self.state, self.state_time, self.state_len = s, 0.0, length
 
     def say(self, text: str, secs: float = 3.0) -> None:
@@ -231,20 +237,38 @@ class NaiwaPet(QWidget):
         if text:
             self.say(text, min(secs, 3))
 
-    def laugh(self) -> None:
-        """哈哈大笑：播放大笑动画 + 笑声。"""
+    def laugh(self, full: bool = False) -> None:
+        """哈哈大笑：播放大笑动画 + 笑声。
+
+        平时只笑 LAUGH_SHORT_MS 这么长，笑声跟着动画一起停；
+        full=True（菜单"哈哈大笑"）把整段笑声放完，动画一直循环到笑声结束。
+        """
         if self.state in ("drag", "fall"):
             return
         if self.state == "laugh":
             return  # 正在笑就不重头再来，免得吵
         if not self.laugh_frames:   # 没有动画素材时退回眯眼
-            self.happy_left = 2.5
+            self.happy_left = LAUGH_SHORT_MS / 1000
+            self._set_state("idle", 3)
             self.play(LAUGH_FILE)
             return
-        # 动画循环到笑声放完（至少完整播一遍动画）
-        secs = max(sum(self.laugh_ms) / 1000, 3.5)
+        sound_on = self.cfg["sound"] and LAUGH_FILE.exists()
+        if full and sound_on:
+            secs = 60.0   # 放完由 _on_media_status 结束
+        elif full:
+            secs = LAUGH_FULL_FALLBACK_S
+        else:
+            secs = LAUGH_SHORT_MS / 1000
         self._set_state("laugh", secs)
         self.play(LAUGH_FILE)
+
+    def _on_media_status(self, status) -> None:
+        if status == QMediaPlayer.EndOfMedia and self.state == "laugh" and self._playing_laugh():
+            self._set_state("idle", random.uniform(1.5, 3))
+
+    def _playing_laugh(self) -> bool:
+        src = self.player.source().toLocalFile()
+        return bool(src) and Path(src).resolve() == LAUGH_FILE.resolve()
 
     def _wake(self) -> bool:
         if self.state != "sleep":
@@ -646,7 +670,7 @@ class NaiwaPet(QWidget):
             m.addAction("哄它睡觉", lambda: self.fall_asleep(40))
 
         if self.state != "sleep":
-            m.addAction("哈哈大笑", lambda: (self.say("哈哈哈哈哈哈哈", 3.5), self.laugh()))
+            m.addAction("哈哈大笑", lambda: (self.say("哈哈哈哈哈哈哈", 4), self.laugh(full=True)))
             pose_menu = m.addMenu("摆姿势")
             pose_menu.addAction("练功", lambda: self.pose("kungfu", 5, "哈！"))
             pose_menu.addAction("抱手臂", lambda: self.pose("cross_arms", 5, "嗯哼"))
