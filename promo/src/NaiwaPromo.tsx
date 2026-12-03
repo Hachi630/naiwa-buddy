@@ -12,7 +12,9 @@ import {
 import { Ending } from "./scenes/Ending";
 import { Entrance } from "./scenes/Entrance";
 import { EyesFollow } from "./scenes/EyesFollow";
-import { Moods } from "./scenes/Moods";
+import { Feed, FEED_FRAMES } from "./scenes/Feed";
+import { Follow, FOLLOW_FRAMES } from "./scenes/Follow";
+import { Poses, POSES_FRAMES } from "./scenes/Poses";
 import { OneMoreThing } from "./scenes/OneMoreThing";
 import { NextUp, NEXTUP_FRAMES } from "./scenes/NextUp";
 import { Outfits } from "./scenes/Outfits";
@@ -29,10 +31,12 @@ export const SCENES: Scene[] = [
   { key: "entrance", name: "出场", frames: 95, el: <Entrance /> },
   { key: "closeup", name: "特写", frames: 130, el: <CloseUp /> },
   { key: "eyes", name: "眼珠跟着鼠标", frames: 120, el: <EyesFollow /> },
+  { key: "follow", name: "跟着你走", frames: FOLLOW_FRAMES, el: <Follow /> },
   { key: "eat", name: "吃文件", frames: EAT_SCENE_FRAMES, el: <EatFile /> },
+  { key: "feed", name: "喂食", frames: FEED_FRAMES, el: <Feed /> },
+  { key: "poses", name: "摆姿势", frames: POSES_FRAMES, el: <Poses /> },
   { key: "outfits", name: "换装", frames: 6 * 14 + 36, el: <Outfits /> }, // 6 套各 14 帧，最后小猫版多停一会儿
   { key: "balloon", name: "气球", frames: 138, el: <Balloon /> },
-  { key: "moods", name: "撒娇和闹脾气", frames: 120, el: <Moods /> },
   { key: "onemore", name: "还有一件事", frames: 75, el: <OneMoreThing /> },
   {
     key: "ninja",

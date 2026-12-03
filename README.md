@@ -1,5 +1,12 @@
 # 奶蛙桌宠 naiwa-buddy
 
+<p align="center">
+  <img src="docs/promo/preview.gif" width="640" alt="奶蛙宣传片片段：伸舌头卷走文件，然后哈哈大笑">
+</p>
+<p align="center">
+  <a href="docs/promo/naiwa-promo-16x9.mp4">▶ 观看完整宣传片 / Watch the full promo（mp4，约 54 秒）</a>
+</p>
+
 [中文](#中文) | [English](#english)
 
 ---

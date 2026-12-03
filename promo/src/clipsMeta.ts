@@ -80,6 +80,16 @@ export const CLIPS: Record<string, ClipMeta> = {
     mouthY: 123.30000000000007,
     headTop: 18.0,
   },
+  poses: {
+    frames: 90,
+    width: 676,
+    height: 807,
+    footX: 338.0,
+    footY: 807,
+    mouthX: 338.0,
+    mouthY: 132.30000000000007,
+    headTop: 27.0,
+  },
   shake: {
     frames: 60,
     width: 641,
@@ -99,6 +109,16 @@ export const CLIPS: Record<string, ClipMeta> = {
     mouthX: 253.0,
     mouthY: 123.30000000000007,
     headTop: 18.0,
+  },
+  walk: {
+    frames: 60,
+    width: 386,
+    height: 797,
+    footX: 194.0,
+    footY: 797,
+    mouthX: 194.0,
+    mouthY: 122.30000000000007,
+    headTop: 17.0,
   },
   wave: {
     frames: 90,

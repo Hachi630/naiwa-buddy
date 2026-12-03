@@ -184,6 +184,23 @@ def mai(i, t):
     w.pose_name = "kungfu"
 
 
+# 11. 摆姿势：练功 45 帧 → 抱手臂 45 帧
+def poses(i, t):
+    if i == 0:
+        reset()
+    w.state, w.state_time = "pose", t
+    w.pose_name = "kungfu" if i < 45 else "cross_arms"
+    w.gaze = [0.6, -0.2] if i >= 45 else [0.0, 0.0]
+
+
+# 12. 侧身往右走（跟着鼠标走）
+def walk(i, t):
+    if i == 0:
+        reset()
+        w.direction = 1
+    w.state, w.state_time = "follow", t
+
+
 # 10. 结尾挥手（原味奶蛙）
 def goodbye(i, t):
     if i == 0:
@@ -207,6 +224,8 @@ if __name__ == "__main__":
     render("pat", 60, pat)
     render("mai", 90, mai)
     render("goodbye", 120, goodbye)
+    render("poses", 90, poses)
+    render("walk", 60, walk)
     # 每段动作的信息（帧数、脚和嘴的位置）写成 TypeScript，给 Remotion 用
     metas = {d.name: json.loads((d / "meta.json").read_text("utf-8")) for d in sorted(OUT.iterdir()) if d.is_dir()}
     (ROOT / "promo" / "src" / "clipsMeta.ts").write_text(
