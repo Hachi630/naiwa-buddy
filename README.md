@@ -81,6 +81,15 @@ pythonw pet.py
 | Ctrl+Alt+Q / W / E | 开始番茄钟 / 整点报时 / 电量低提醒 |
 | Ctrl+Alt+R | 装扮全部取下 |
 
+**宣传片**（`promo/` 文件夹，用 Remotion 做的）：横版 75 秒和竖版 30 秒两个版本。奶蛙的动作是用桌宠自己的画法一帧一帧画出来的，大字、舌头、气泡、音效在 Remotion 里加。
+
+```
+python promo/tools/render_clips.py     # 先画出奶蛙的动作素材（约 44MB，不进仓库）
+cd promo && npm i && npm run dev       # 打开 Remotion Studio 预览、改字、调节奏
+npx remotion render NaiwaPromo out/naiwa.mp4               # 导出横版
+npx remotion render NaiwaPromoVertical out/naiwa-9x16.mp4  # 导出竖版
+```
+
 **不知火舞模式**（右键 → 🔥 不知火舞模式）：一键换上红衣忍者装、高马尾和白发带，练功时手里拿着折扇。开着这个模式时，点它会摆个架势并随机说一句配音（"配音"菜单里的四段都是不知火舞版奶蛙的声音），台词也换成忍者口吻；关掉就换回原来的装扮。
 
 可以自由搭配，也可以"随机搭配"。所有配件都是用代码画的：上衣按奶蛙自己的轮廓剪出来，所以每个姿势都贴身；裙子从屁股那一圈蓬开。走路、侧身、背过身、大笑、变气球时都穿戴着，设置会保存。
