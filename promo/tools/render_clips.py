@@ -122,7 +122,7 @@ def tongue(i, t):
     w.state, w.state_time = "tongue", t
 
 
-# 4. 啃 → 嚼 → 哈哈大笑
+# 4. 啃 1.5 秒 → 嚼 2.2 秒 → 哈哈大笑 4.5 秒
 def eat(i, t):
     if i == 0:
         reset()
@@ -139,7 +139,7 @@ def eat(i, t):
 
 
 # 5. 换装：每套 20 帧
-OUTFITS = ["女仆", "水手服", "魔法少女", "巫女", "公主（素材）", "哥特萝莉"]
+OUTFITS = ["女仆", "水手服", "魔法少女", "巫女", "公主（素材）", "哥特萝莉", "猫猫"]   # 最后是小猫版
 
 
 def outfits(i, t):
@@ -194,10 +194,13 @@ def goodbye(i, t):
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
+    only = set(sys.argv[1:])               # python render_clips.py eat  → 只重画这几段
+    _render = render
+    render = lambda name, n, fn: _render(name, n, fn) if not only or name in only else None   # noqa: E731
     render("idle_gaze", 240, idle_gaze)
     render("wave", 90, wave)
     render("tongue", 45, tongue)
-    render("eat", 186, eat)
+    render("eat", 246, eat)
     render("outfits", 20 * len(OUTFITS), outfits)
     render("balloon", 120, balloon)
     render("shake", 60, shake)

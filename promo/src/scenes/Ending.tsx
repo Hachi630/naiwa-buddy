@@ -16,13 +16,47 @@ export const Ending: React.FC<{ duration?: number }> = ({ duration = 150 }) => {
   const ty = L.vertical ? L.H * 0.3 : L.H * 0.4;
   const align = L.vertical ? "center" : "left";
   const mw = L.vertical ? L.W : L.W * 0.5;
-  const urlIn = short ? 18 : 70;
+  const urlIn = short ? 18 : 46;
   return (
     <AbsoluteFill style={{ background: C.cream, overflow: "hidden" }}>
-      <PetClip clip="goodbye" x={petX} y={footY} height={petH} startAt={short ? 30 : 0} />
-      {!short && <Bubble text="拜拜～下次见！" x={petX} y={footY - petH * 1.05} size={36 * u} delay={14} out={duration - 20} />}
-      <Title text="奶蛙 Naiwa Buddy" x={tx} y={ty} size={L.titleSize * 1.05} delay={short ? 0 : 10} align={align} maxWidth={mw} />
-      <Title text="免费开源。" x={tx} y={ty + L.titleSize * 1.3} size={L.subSize * 1.2} delay={short ? 6 : 34} align={align} serif={false} weight={400} color={C.inkSoft} maxWidth={mw} />
+      <PetClip
+        clip="goodbye"
+        x={petX}
+        y={footY}
+        height={petH}
+        startAt={short ? 30 : 0}
+      />
+      {!short && (
+        <Bubble
+          text="拜拜～下次见！"
+          x={petX}
+          y={footY - petH * 1.05}
+          size={36 * u}
+          delay={14}
+          out={duration - 20}
+        />
+      )}
+      <Title
+        text="奶蛙 Naiwa Buddy"
+        x={tx}
+        y={ty}
+        size={L.titleSize * 1.05}
+        delay={short ? 0 : 10}
+        align={align}
+        maxWidth={mw}
+      />
+      <Title
+        text="免费开源"
+        x={tx}
+        y={ty + L.titleSize * 1.3}
+        size={L.subSize * 1.2}
+        delay={short ? 6 : 34}
+        align={align}
+        serif={false}
+        weight={400}
+        color={C.inkSoft}
+        maxWidth={mw}
+      />
       <div
         style={{
           position: "absolute",
@@ -33,10 +67,20 @@ export const Ending: React.FC<{ duration?: number }> = ({ duration = 150 }) => {
           fontFamily: SANS,
           fontSize: 34 * u,
           color: C.ink,
-          opacity: interpolate(f, [urlIn, urlIn + 15], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }),
+          opacity: interpolate(f, [urlIn, urlIn + 15], [0, 1], {
+            extrapolateLeft: "clamp",
+            extrapolateRight: "clamp",
+          }),
         }}
       >
-        <span style={{ background: C.creamDeep, border: `2px solid ${C.gold}`, borderRadius: 999, padding: `${10 * u}px ${26 * u}px` }}>
+        <span
+          style={{
+            background: C.creamDeep,
+            border: `2px solid ${C.gold}`,
+            borderRadius: 999,
+            padding: `${10 * u}px ${26 * u}px`,
+          }}
+        >
           github.com/Hachi630/naiwa-buddy
         </span>
       </div>

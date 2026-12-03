@@ -2,8 +2,11 @@ import { loadFont } from "@remotion/google-fonts/NotoSerifSC";
 import { useVideoConfig } from "remotion";
 
 // 大字用宋体（Noto Serif SC），小字用系统黑体
-export const { fontFamily: SERIF } = loadFont("normal", { weights: ["600", "700"] });
-export const SANS = '"Microsoft YaHei UI", "PingFang SC", "Noto Sans SC", sans-serif';
+export const { fontFamily: SERIF } = loadFont("normal", {
+  weights: ["600", "700"],
+});
+export const SANS =
+  '"Microsoft YaHei UI", "PingFang SC", "Noto Sans SC", sans-serif';
 
 export const C = {
   cream: "#FFFBEA",
@@ -28,9 +31,9 @@ export const useLayout = () => {
     vertical,
     unit,
     cx: W / 2,
-    petH: vertical ? H * 0.42 : H * 0.56,          // 奶蛙全身显示多高
-    footY: vertical ? H * 0.78 : H * 0.92,         // 脚踩在哪
-    titleY: vertical ? H * 0.2 : H * 0.15,         // 大字放哪
+    petH: vertical ? H * 0.42 : H * 0.56, // 奶蛙全身显示多高
+    footY: vertical ? H * 0.78 : H * 0.92, // 脚踩在哪
+    titleY: vertical ? H * 0.2 : H * 0.15, // 大字放哪
     titleSize: (vertical ? 92 : 96) * unit,
     subSize: (vertical ? 48 : 44) * unit,
   };

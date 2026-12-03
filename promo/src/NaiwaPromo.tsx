@@ -1,79 +1,95 @@
+import React from "react";
 import { Series } from "remotion";
+import { Music, MusicSegment } from "./components/Music";
 import { Balloon } from "./scenes/Balloon";
 import { CloseUp } from "./scenes/CloseUp";
-import { EatFile } from "./scenes/EatFile";
+import {
+  EAT_SCENE_FRAMES,
+  EatFile,
+  LAUGH_AT,
+  LAUGH_FRAMES,
+} from "./scenes/EatFile";
 import { Ending } from "./scenes/Ending";
 import { Entrance } from "./scenes/Entrance";
 import { EyesFollow } from "./scenes/EyesFollow";
 import { Moods } from "./scenes/Moods";
 import { OneMoreThing } from "./scenes/OneMoreThing";
-import { Opening } from "./scenes/Opening";
+import { NextUp, NEXTUP_FRAMES } from "./scenes/NextUp";
 import { Outfits } from "./scenes/Outfits";
 import { RedNinja } from "./scenes/RedNinja";
-import { Tools } from "./scenes/Tools";
 
-/** 横版 75 秒（16:9，30fps = 2250 帧）。每段的长度就是脚本里的时间。 */
-export const NaiwaPromo: React.FC = () => (
-  <Series>
-    <Series.Sequence name="开场" durationInFrames={240}>
-      <Opening />
-    </Series.Sequence>
-    <Series.Sequence name="出场" durationInFrames={150}>
-      <Entrance />
-    </Series.Sequence>
-    <Series.Sequence name="特写" durationInFrames={210}>
-      <CloseUp />
-    </Series.Sequence>
-    <Series.Sequence name="眼珠跟着鼠标" durationInFrames={180}>
-      <EyesFollow />
-    </Series.Sequence>
-    <Series.Sequence name="吃文件" durationInFrames={210}>
-      <EatFile />
-    </Series.Sequence>
-    <Series.Sequence name="换装" durationInFrames={150}>
-      <Outfits />
-    </Series.Sequence>
-    <Series.Sequence name="气球" durationInFrames={180}>
-      <Balloon />
-    </Series.Sequence>
-    <Series.Sequence name="小工具" durationInFrames={240}>
-      <Tools />
-    </Series.Sequence>
-    <Series.Sequence name="撒娇和闹脾气" durationInFrames={180}>
-      <Moods />
-    </Series.Sequence>
-    <Series.Sequence name="还有一件事" durationInFrames={120}>
-      <OneMoreThing />
-    </Series.Sequence>
-    <Series.Sequence name="红衣奶蛙" durationInFrames={240}>
-      <RedNinja duration={240} />
-    </Series.Sequence>
-    <Series.Sequence name="结尾" durationInFrames={150}>
-      <Ending duration={150} />
-    </Series.Sequence>
-  </Series>
-);
+/** 一段场景：多长、画什么。横版和竖版用同一套（每段自己会按横竖排版） */
+type Scene = { key: string; name: string; frames: number; el: React.ReactNode };
 
-/** 竖版 30 秒（9:16，900 帧）：出场 → 吃文件 → 换装 → 气球 → 红衣奶蛙 → 结尾卡 */
-export const NaiwaPromoVertical: React.FC = () => (
-  <Series>
-    <Series.Sequence name="出场" durationInFrames={150}>
-      <Entrance />
-    </Series.Sequence>
-    <Series.Sequence name="吃文件" durationInFrames={210}>
-      <EatFile />
-    </Series.Sequence>
-    <Series.Sequence name="换装" durationInFrames={150}>
-      <Outfits />
-    </Series.Sequence>
-    <Series.Sequence name="气球" durationInFrames={180}>
-      <Balloon />
-    </Series.Sequence>
-    <Series.Sequence name="红衣奶蛙" durationInFrames={150}>
-      <RedNinja duration={150} />
-    </Series.Sequence>
-    <Series.Sequence name="结尾" durationInFrames={60}>
-      <Ending duration={60} />
-    </Series.Sequence>
-  </Series>
-);
+// 不知火蛙那段：第 10 帧放"嘎嘎滴拉下"
+const NINJA_VOICE_AT = 10;
+const NINJA_VOICE_LEN = 48;
+
+export const SCENES: Scene[] = [
+  { key: "entrance", name: "出场", frames: 95, el: <Entrance /> },
+  { key: "closeup", name: "特写", frames: 130, el: <CloseUp /> },
+  { key: "eyes", name: "眼珠跟着鼠标", frames: 120, el: <EyesFollow /> },
+  { key: "eat", name: "吃文件", frames: EAT_SCENE_FRAMES, el: <EatFile /> },
+  { key: "outfits", name: "换装", frames: 6 * 14 + 36, el: <Outfits /> }, // 6 套各 14 帧，最后小猫版多停一会儿
+  { key: "balloon", name: "气球", frames: 138, el: <Balloon /> },
+  { key: "moods", name: "撒娇和闹脾气", frames: 120, el: <Moods /> },
+  { key: "onemore", name: "还有一件事", frames: 75, el: <OneMoreThing /> },
+  {
+    key: "ninja",
+    name: "不知火蛙",
+    frames: 150,
+    el: <RedNinja duration={150} />,
+  },
+  { key: "nextup", name: "下一个更新", frames: NEXTUP_FRAMES, el: <NextUp /> },
+  { key: "ending", name: "结尾", frames: 110, el: <Ending duration={110} /> },
+];
+
+export const PROMO_FRAMES = SCENES.reduce((n, s) => n + s.frames, 0);
+
+const starts = () => {
+  const out: Record<string, number> = {};
+  let t = 0;
+  for (const s of SCENES) {
+    out[s.key] = t;
+    t += s.frames;
+  }
+  return out;
+};
+
+/** 背景音乐：一开头就有；"还有一件事"静音；不知火蛙从曲子最热闹的一段（92 秒）重新进来。
+ *  笑声和"嘎嘎滴拉下"时音乐自动压低。 */
+const musicPlan = (at: Record<string, number>): MusicSegment[] => [
+  { from: 0, dur: at.onemore + 2, startSec: 0, fadeIn: 4, fadeOut: 12 },
+  {
+    from: at.ninja,
+    dur: PROMO_FRAMES - at.ninja,
+    startSec: 92,
+    fadeIn: 6,
+    fadeOut: 36,
+  },
+];
+
+/** 横版、竖版都用这一个（竖版只是画面尺寸不同） */
+export const NaiwaPromo: React.FC = () => {
+  const at = starts();
+  const duck: [number, number][] = [
+    [at.eat + LAUGH_AT, at.eat + LAUGH_AT + LAUGH_FRAMES],
+    [at.ninja + NINJA_VOICE_AT, at.ninja + NINJA_VOICE_AT + NINJA_VOICE_LEN],
+  ];
+  return (
+    <>
+      <Music segments={musicPlan(at)} duck={duck} />
+      <Series>
+        {SCENES.map((s) => (
+          <Series.Sequence
+            key={s.key}
+            name={s.name}
+            durationInFrames={s.frames}
+          >
+            {s.el}
+          </Series.Sequence>
+        ))}
+      </Series>
+    </>
+  );
+};

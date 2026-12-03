@@ -81,7 +81,7 @@ pythonw pet.py
 | Ctrl+Alt+Q / W / E | 开始番茄钟 / 整点报时 / 电量低提醒 |
 | Ctrl+Alt+R | 装扮全部取下 |
 
-**宣传片**（`promo/` 文件夹，用 Remotion 做的）：横版 75 秒和竖版 30 秒两个版本。奶蛙的动作是用桌宠自己的画法一帧一帧画出来的，大字、舌头、气泡、音效在 Remotion 里加。
+**宣传片**（`promo/` 文件夹，用 Remotion 做的）：横版（16:9）和竖版（9:16）两个版本，内容一样，约 47 秒。奶蛙的动作是用桌宠自己的画法一帧一帧画出来的，大字、舌头、气泡、音效、结尾预告里的奶狗和奶蛋在 Remotion 里画。背景音乐是 Mixkit 的《Kidding Around》（Mixkit Stock Music Free License）。
 
 ```
 python promo/tools/render_clips.py     # 先画出奶蛙的动作素材（约 44MB，不进仓库）

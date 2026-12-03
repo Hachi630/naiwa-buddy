@@ -26,13 +26,30 @@ export const clipFrame = (clip: string, f: number, loop = false) => {
 };
 
 /** 把素材里的点（嘴巴等）换算成画面坐标 */
-export const clipPoint = (clip: string, x: number, y: number, height: number, px: number, py: number) => {
+export const clipPoint = (
+  clip: string,
+  x: number,
+  y: number,
+  height: number,
+  px: number,
+  py: number,
+) => {
   const m = CLIPS[clip];
   const s = height / PET_PX;
   return { x: x - m.footX * s + px * s, y: y - m.footY * s + py * s };
 };
 
-export const PetClip: React.FC<PetClipProps> = ({ clip, x, y, height, startAt = 0, rate = 1, loop = false, frame, style }) => {
+export const PetClip: React.FC<PetClipProps> = ({
+  clip,
+  x,
+  y,
+  height,
+  startAt = 0,
+  rate = 1,
+  loop = false,
+  frame,
+  style,
+}) => {
   const local = useCurrentFrame();
   const m = CLIPS[clip];
   const s = height / PET_PX;
