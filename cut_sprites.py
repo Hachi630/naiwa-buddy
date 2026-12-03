@@ -32,6 +32,8 @@ POSES = [
 ]
 GRAFT_LEGS = {"cross_arms"}  # 这些姿势原图没有腿，从正面图接一双
 LAUGH_LEG_EXT = 36  # 大笑 gif 的腿在小腿处截断，往下接多长（小腿 + 脚）
+# 统一颜色：其他图都调成这几张的皮肤和肚皮颜色。设成 [] 就不调
+COLOUR_REF = ["front", "side", "back"]
 
 
 def remove_bg(img: Image.Image, min_light: int = 175, max_sat: int = 30) -> Image.Image:
@@ -55,6 +57,91 @@ def remove_bg(img: Image.Image, min_light: int = 175, max_sat: int = 30) -> Imag
     rgba = img.convert("RGBA")
     rgba.putalpha(alpha)
     return rgba
+
+
+# ---------- 统一颜色 ----------
+# 不同来源的图颜色不一样（三视图很黄，其他偏淡偏灰）。
+# 把"黄色皮肤"和"奶白肚皮"分别调成参考图的颜色，手脚、眼睛、嘴巴不动。
+
+def _hsv(a: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    rgb = a[..., :3] / 255.0
+    mx, mn = rgb.max(-1), rgb.min(-1)
+    d = np.maximum(mx - mn, 1e-6)
+    r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+    h = np.where(mx == r, (g - b) / d % 6, np.where(mx == g, (b - r) / d + 2, (r - g) / d + 4)) * 60
+    s = np.where(mx > 0, (mx - mn) / np.maximum(mx, 1e-6), 0)
+    return h, s, mx
+
+
+def _smooth(x: np.ndarray, lo: float, hi: float) -> np.ndarray:
+    t = np.clip((x - lo) / (hi - lo), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def _otsu(x: np.ndarray) -> float:
+    hist, edges = np.histogram(x, bins=64, range=(0, 1))
+    mids = (edges[:-1] + edges[1:]) / 2
+    best, thr = -1.0, 0.3
+    for i in range(1, 64):
+        w0, w1 = hist[:i].sum(), hist[i:].sum()
+        if w0 == 0 or w1 == 0:
+            continue
+        m0, m1 = (hist[:i] * mids[:i]).sum() / w0, (hist[i:] * mids[i:]).sum() / w1
+        score = w0 * w1 * (m0 - m1) ** 2
+        if score > best:
+            best, thr = score, edges[i]
+    return thr
+
+
+def colour_weights(a: np.ndarray, thr: float | None = None) -> tuple[np.ndarray, np.ndarray, float]:
+    """每个像素属于"皮肤"和"肚皮"的程度（0~1）。thr：皮肤/肚皮的饱和度分界，不给就自动算。"""
+    h, s, v = _hsv(a)
+    opaque = a[..., 3] > 30
+    yellowish = _smooth(h, 15, 25) * (1 - _smooth(h, 62, 75)) * _smooth(v, 0.45, 0.55) * opaque
+    if thr is None:
+        thr = _otsu(s[(yellowish > 0.5) & (s > 0.06)])
+    skin = yellowish * _smooth(s, thr - 0.03, thr + 0.03)
+    belly = yellowish * (1 - _smooth(s, thr - 0.03, thr + 0.03)) * _smooth(s, 0.05, 0.09)  # 太白的（牙齿、高光）不动
+    return skin, belly, thr
+
+
+def _wstats(px: np.ndarray, w: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    w = w.reshape(-1)
+    px = px.reshape(-1, 3)
+    tot = max(w.sum(), 1e-6)
+    mu = (px * w[:, None]).sum(0) / tot
+    sd = np.sqrt(((px - mu) ** 2 * w[:, None]).sum(0) / tot)
+    return mu, sd
+
+
+def colour_stats(imgs: list[Image.Image]) -> dict:
+    """一组图里皮肤和肚皮的颜色均值、标准差。"""
+    arr = np.concatenate([np.asarray(i.convert("RGBA")).astype(float).reshape(-1, 1, 4) for i in imgs])
+    skin, belly, thr = colour_weights(arr)
+    return {"skin": _wstats(arr[..., :3], skin), "belly": _wstats(arr[..., :3], belly), "thr": thr}
+
+
+def match_colours(imgs: list[Image.Image], ref: dict) -> list[Image.Image]:
+    """把 imgs（当作一组，用同一套变换）的皮肤、肚皮颜色调成 ref。"""
+    src = colour_stats(imgs)
+    out = []
+    for img in imgs:
+        a = np.asarray(img.convert("RGBA")).astype(float)
+        skin, belly, _ = colour_weights(a, src["thr"])
+        rgb = a[..., :3]
+        new = rgb.copy()
+        for part, w in (("skin", skin), ("belly", belly)):
+            (mu_s, sd_s), (mu_t, sd_t) = src[part], ref[part]
+            scale = np.clip(sd_t / np.maximum(sd_s, 1e-3), 0.6, 1.5)   # 保留明暗，但不夸张
+            mapped = (rgb - mu_s) * scale + mu_t
+            new += w[..., None] * (mapped - rgb)
+        a[..., :3] = np.clip(new, 0, 255)
+        out.append(Image.fromarray(a.astype(np.uint8), "RGBA"))
+    return out
+
+
+def reference_colours() -> dict:
+    return colour_stats([Image.open(OUT / f"{n}.png") for n in COLOUR_REF])
 
 
 def fit_height(img: Image.Image, h: int) -> Image.Image:
@@ -258,6 +345,8 @@ def poses() -> None:
         if name in GRAFT_LEGS:
             img = graft_legs(img)
         img = fit_height(img, h)
+        if COLOUR_REF:
+            img = match_colours([img], reference_colours())[0]
         img.save(OUT / f"{name}.png")
         print(f"{name}.png  {img.size}")
 
@@ -274,6 +363,8 @@ def laugh_gif() -> None:
 
     frames = [fit_height(f, TARGET_H) for f in common_crop(frames)]
     frames = common_crop(extend_legs(frames, LAUGH_LEG_EXT))  # gif 里腿被截断了，接上小腿和脚
+    if COLOUR_REF:
+        frames = match_colours(frames, reference_colours())   # 所有帧一起算，颜色不会闪
 
     w, h = frames[0].size
     sheet = Image.new("RGBA", (w * len(frames), h))

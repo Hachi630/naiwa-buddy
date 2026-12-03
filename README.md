@@ -43,7 +43,7 @@ pythonw pet.py
 ### 文件
 
 - `pet.py` - 桌宠本体。台词（`LINES` 等）、笑声长度（`LAUGH_SHORT_MS`）、点击笑的概率（`CLICK_LAUGH_CHANCE`）、配音用法（`VOICES`）都在文件开头
-- `cut_sprites.py` - 把 `assets/src/` 里的原图处理成桌宠用的图：三视图切成 `front` / `side` / `back`，姿势图统一大小，大笑 gif 抠掉灰底拼成 `laugh_sheet.png`。换图后重新运行
+- `cut_sprites.py` - 把 `assets/src/` 里的原图处理成桌宠用的图：三视图切成 `front` / `side` / `back`，姿势图统一大小，大笑 gif 抠掉灰底拼成 `laugh_sheet.png`；半身图和截断的腿会自动接上，所有图的皮肤和肚皮颜色统一成三视图的颜色（`COLOUR_REF`）。换图后重新运行
 - `assets/src/` - 原图（三视图、抱手臂、练功、大笑 gif）
 - `assets/` - 处理好的图片、笑声；`assets/voice/` - 配音
 
@@ -92,7 +92,7 @@ Settings and affection are saved to `config.json` (not tracked by git).
 ### Files
 
 - `pet.py` - the pet itself. Lines (`LINES` etc.), laugh length (`LAUGH_SHORT_MS`), click laugh chance (`CLICK_LAUGH_CHANCE`) and voice usage (`VOICES`) are all at the top of the file
-- `cut_sprites.py` - turns the source images in `assets/src/` into sprites: splits the three-view sheet into `front` / `side` / `back`, resizes the pose images, and removes the grey background from the laugh gif into `laugh_sheet.png`. Re-run it after changing images
+- `cut_sprites.py` - turns the source images in `assets/src/` into sprites: splits the three-view sheet into `front` / `side` / `back`, resizes the pose images, and removes the grey background from the laugh gif into `laugh_sheet.png`. It also grafts legs onto half-body or cut-off images and recolours skin and belly in every sprite to match the three-view sheet (`COLOUR_REF`). Re-run it after changing images
 - `assets/src/` - source images (three-view sheet, crossed arms, kung fu, laugh gif)
 - `assets/` - processed sprites and laugh sound; `assets/voice/` - voice clips
 
