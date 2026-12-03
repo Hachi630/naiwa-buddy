@@ -24,6 +24,7 @@ import outfit
 import recycle
 import shell_menu
 import rig
+import demo
 import tongue
 import winsys
 from PySide6.QtGui import (QAction, QColor, QCursor, QFont, QGuiApplication, QIcon, QImage, QPainter,
@@ -483,6 +484,8 @@ class NaiwaPet(QWidget):
         self.blink_left = max(0.0, self.blink_left - dt)
         self._update_gaze(dt)
         self._update_limbs(dt)
+        if getattr(self, "demo", None):
+            self.demo.tick(dt)                 # 演示：拎起来甩
 
         # 粒子
         for p in self.particles:
@@ -562,7 +565,9 @@ class NaiwaPet(QWidget):
                 self._set_state("idle", random.uniform(1.5, 3))
 
         elif self.state in ("idle", "look_away", "watch"):
-            if self.cfg["follow"] and self.state in ("idle", "watch") and self.state_time > 0.8:
+            if self._demo_on():
+                pass                            # 演示模式：乖乖站着，等按键
+            elif self.cfg["follow"] and self.state in ("idle", "watch") and self.state_time > 0.8:
                 if abs(QCursor.pos().x() - self.cx) > 120:
                     self._set_state("follow", 0)
             elif self.state == "idle" and self.state_time > 1.5 and self._cursor_near():
@@ -594,7 +599,13 @@ class NaiwaPet(QWidget):
         self._sync_window()
         self.update()
 
+    def _demo_on(self) -> bool:
+        return bool(getattr(self, "demo", None) and self.demo.on)
+
     def _next_state(self) -> None:
+        if self._demo_on():
+            self._set_state("idle", 5)          # 演示模式：不乱走、不睡、不自言自语
+            return
         idle_for = time.time() - self.last_interact
         hour = datetime.now().hour
         night = hour >= 23 or hour < 6
@@ -1080,6 +1091,8 @@ class NaiwaPet(QWidget):
         self.sec_timer = QTimer(self)          # 每秒：番茄钟、报时、提醒；每 30 秒：系统状态；每分钟：养成
         self.sec_timer.timeout.connect(self._every_second)
         self.sec_timer.start(1000)
+        self.demo = demo.Demo(self)            # 演示模式（录视频用）
+        self.demo_eat = False
         winsys.cpu_percent()                   # 先取一次基准
 
     # 托盘
@@ -1290,6 +1303,8 @@ class NaiwaPet(QWidget):
 
     def _every_second(self) -> None:
         self._pomo_tick()
+        if self._demo_on():
+            return                              # 演示模式：不弹提醒、报时
         self._todo_tick()
         self._chime_tick()
         self.stat_tick += 1
@@ -1337,6 +1352,26 @@ class NaiwaPet(QWidget):
         if summary:
             info = m.addAction(summary)
             info.setEnabled(False)
+
+    # ---------- 演示模式 ----------
+    def set_demo(self, on: bool) -> None:
+        failed = self.demo.set_on(on)
+        if on:
+            self._set_state("idle", 5)
+            self.say("开拍！奶蛙准备好了～（Ctrl+Alt+数字 叫我做动作）", 4)
+            self.tray.showMessage("演示模式已打开", "Ctrl+Alt+1 出场 · 3 吃文件 · 4 换装 · 5 气球 · 9 红衣奶蛙\n"
+                                  "全部快捷键在右键菜单 → 🎬 演示快捷键", self.windowIcon(), 6000)
+            if failed:
+                QTimer.singleShot(4200, lambda: self.say(f"这几个快捷键被别的软件占用了：{'、'.join(failed)}", 4))
+        else:
+            self.say("收工～辛苦啦！", 2.5)
+
+    def nativeEvent(self, event_type, message):
+        """收到演示模式的全局快捷键（Windows 消息 WM_HOTKEY）。"""
+        if bytes(event_type) == b"windows_generic_MSG" and getattr(self, "demo", None) \
+                and self.demo.native_event(message):
+            return True, 0
+        return super().nativeEvent(event_type, message)
 
     # ---------- 不知火舞模式 ----------
     def _mai(self) -> bool:
@@ -1499,7 +1534,8 @@ class NaiwaPet(QWidget):
         first = next(p for p in paths if p.exists())
         ov = tongue.TongueOverlay(self._mouth_global(), QPointF(target), first, len(paths), self.cfg["size"])
         ov.show()
-        self.tongue = {"ov": ov, "paths": paths}
+        self.tongue = {"ov": ov, "paths": paths, "demo": self.demo_eat}
+        self.demo_eat = False
         self._set_state("tongue", tongue.TOTAL_S)
         self.say(random.choice(TONGUE_LINES), 1.5)
 
@@ -1515,7 +1551,14 @@ class NaiwaPet(QWidget):
             tg["ov"].close()
             tg["ov"].deleteLater()
             self._set_state("idle", 0)
-            self.eat_paths(tg["paths"], quick=True)   # 卷进嘴里了，开啃
+            if tg.get("demo"):
+                # 演示：只假装吃，文件不进回收站
+                self.chewing = True
+                self._start_nibble(count=1, dur=FEED_NIBBLE_S, bites=FEED_BITES)
+                self.nibble["result"] = (list(tg["paths"]), [])
+                self.say(random.choice(NIBBLE_LINES), 1.5)
+            else:
+                self.eat_paths(tg["paths"], quick=True)   # 卷进嘴里了，开啃
 
     # ---------- 连点吹成气球 ----------
     def _pump(self) -> bool:
@@ -1979,6 +2022,13 @@ class NaiwaPet(QWidget):
             a.triggered.connect(lambda _=False, v=v: self._set_volume(v))
 
         self._add_tool_actions(m.addMenu("🧰 小工具"))
+        dm = QAction("🎬 演示模式（录视频用）", m, checkable=True, checked=self._demo_on())
+        dm.toggled.connect(self.set_demo)
+        m.addAction(dm)
+        if self._demo_on():
+            keys = m.addMenu("🎬 演示快捷键")
+            for key, desc, name in demo.CUES:
+                keys.addAction(f"Ctrl+Alt+{key}    {desc}", getattr(self.demo, "cue_" + name))
 
         size_menu = m.addMenu("📏 大小")
         for label, s in (("小", 0.4), ("中", 0.6), ("大", 0.85)):
@@ -2160,6 +2210,7 @@ def _send_to_running(paths: list[str], wait_s: float, at: list | None = None) ->
 def main() -> None:
     # 用法：pythonw pet.py                 启动奶蛙
     #       pythonw pet.py --eat 文件 ...   让奶蛙吃掉这些文件（资源管理器右键菜单用的）
+    #       pythonw pet.py --demo           直接打开演示模式（录宣传视频用）
     args = sys.argv[1:]
     eat = [str(Path(a).resolve()) for a in args[args.index("--eat") + 1:]] if "--eat" in args else []
     # 先趁资源管理器还有焦点，读出文件图标的位置（物理像素）
@@ -2201,6 +2252,8 @@ def main() -> None:
     server.newConnection.connect(on_conn)
 
     pet.show()
+    if "--demo" in args:                     # pythonw pet.py --demo：直接进演示模式（录视频用）
+        QTimer.singleShot(600, lambda: pet.set_demo(True))
     if eat:
         QTimer.singleShot(800, lambda: pet.summon_eat([Path(p) for p in eat], list(at) if at else None))
     code = app.exec()

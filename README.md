@@ -64,6 +64,23 @@ pythonw pet.py
 - **素材款**：水晶头冠、晚礼服（来自 Glitch 游戏公开的 CC0 美术，见 `assets/outfit_src/glitch/LICENSE.txt`）
 - **整套搭配**：不知火舞、公主、魔法少女、女仆、水手服、巫女、哥特萝莉、芭蕾、绅士、大厨、猫猫、圣诞、度假、天使、超级英雄、派对
 
+**演示模式**（右键 → 🎬 演示模式，或者用 `pythonw pet.py --demo` 直接启动）：录宣传视频用。打开后奶蛙不会自己乱走、睡觉、自言自语，也不弹报时和提醒，只听你的快捷键（录屏软件在前台也能按）：
+
+| 快捷键 | 动作 |
+|---|---|
+| Ctrl+Alt+1 | 从天而降（出场） |
+| Ctrl+Alt+2 | 正面站好、看着鼠标 |
+| Ctrl+Alt+3 | 伸舌头吃掉鼠标那里的演示文件（不会删真文件） |
+| Ctrl+Alt+4 | 换下一套衣服 |
+| Ctrl+Alt+5 | 吹成气球飞走 |
+| Ctrl+Alt+6 | 摸摸头、冒爱心 |
+| Ctrl+Alt+7 | 拎起来甩一甩 |
+| Ctrl+Alt+8 | 挥手说再见 |
+| Ctrl+Alt+9 | 红衣奶蛙 变身 / 变回 |
+| Ctrl+Alt+0 | 哈哈大笑 |
+| Ctrl+Alt+Q / W / E | 开始番茄钟 / 整点报时 / 电量低提醒 |
+| Ctrl+Alt+R | 装扮全部取下 |
+
 **不知火舞模式**（右键 → 🔥 不知火舞模式）：一键换上红衣忍者装、高马尾和白发带，练功时手里拿着折扇。开着这个模式时，点它会摆个架势并随机说一句配音（"配音"菜单里的四段都是不知火舞版奶蛙的声音），台词也换成忍者口吻；关掉就换回原来的装扮。
 
 可以自由搭配，也可以"随机搭配"。所有配件都是用代码画的：上衣按奶蛙自己的轮廓剪出来，所以每个姿势都贴身；裙子从屁股那一圈蓬开。走路、侧身、背过身、大笑、变气球时都穿戴着，设置会保存。
@@ -89,6 +106,7 @@ pythonw pet.py
 - `outfit.py` - 装扮：自动找头顶、眼睛、脖子的位置，画帽子、眼镜、颈饰、脸上的小东西
 - `clothes.py` - 衣服和小裙子：找到腰和裆部的位置，上衣按轮廓剪裁
 - `tongue.py` - 舌头卷文件的动画（画在一个点不到的透明窗口上）
+- `demo.py` - 演示模式：全局快捷键和每个动作
 - `rig.py` - 把正面的奶蛙拆成身体、左右手臂、左右腿，找出肩膀、大腿根、嘴巴的位置，让它们能单独动
 - `assets/src/` - 原图（三视图、抱手臂、练功、大笑 gif）
 - `assets/` - 处理好的图片、笑声；`assets/voice/` - 配音
@@ -159,6 +177,8 @@ Settings and affection are saved to `config.json` (not tracked by git).
 - **From CC0 art**: a crystal tiara and an evening gown, taken from the public-domain Glitch game art (see `assets/outfit_src/glitch/LICENSE.txt`)
 - **Full sets**: 16 ready-made looks under "整套搭配"
 
+**Demo mode** (right-click → 🎬 演示模式, or start with `pythonw pet.py --demo`): for recording promo videos. Naiwa stops wandering, napping, chattering and showing reminders, and instead acts on global hotkeys (they work while your screen recorder has focus): Ctrl+Alt+1 entrance, 2 stand and watch the cursor, 3 tongue-grab a dummy file at the cursor (nothing real is deleted), 4 next outfit, 5 balloon, 6 head pat, 7 pick up and shake, 8 wave goodbye, 9 red ninja on/off, 0 laugh, Q/W/E Pomodoro / hourly chime / low-battery bubble, R remove all outfits.
+
 **Mai Shiranui mode** (right-click → 🔥 不知火舞模式): one click puts on a red kunoichi outfit, a high ponytail with a white ribbon, and a folding fan in the kung-fu pose. While it's on, clicking Naiwa strikes a pose and plays one of the four voice clips (they're all the Mai version of Naiwa's voice), with ninja-flavoured lines; switching it off restores the previous outfit.
 
 Mix and match, or pick "随机搭配" (random outfit). Everything is drawn in code: tops are cut to Naiwa's own silhouette so they fit every pose, and skirts flare out from the hips. Naiwa keeps them on while walking, side-on, from behind, laughing or floating as a balloon, and your outfit is saved.
@@ -184,6 +204,7 @@ Mix and match, or pick "随机搭配" (random outfit). Everything is drawn in co
 - `outfit.py` - dress-up: finds the head top, eyes and neck on each sprite and draws hats, glasses, neckwear and face items
 - `clothes.py` - clothes and skirts: finds the waist and hips, and cuts tops to the sprite's silhouette
 - `tongue.py` - the tongue-grab animation (drawn on a click-through transparent window)
+- `demo.py` - demo mode: global hotkeys and the cue actions
 - `rig.py` - splits the front view into body, arms and legs, finds the shoulders, hips and mouth, so each part can move on its own
 - `assets/src/` - source images (three-view sheet, crossed arms, kung fu, laugh gif)
 - `assets/` - processed sprites and laugh sound; `assets/voice/` - voice clips
