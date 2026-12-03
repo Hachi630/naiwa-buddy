@@ -17,9 +17,10 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from PySide6.QtCore import QLockFile, QPointF, QRectF, Qt, QTimer, QUrl, Signal
+from PySide6.QtCore import QLockFile, QPoint, QPointF, QRectF, Qt, QTimer, QUrl, Signal
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 
+import outfit
 import recycle
 import shell_menu
 import winsys
@@ -131,13 +132,16 @@ MEM_LINES = ["内存快满了（{v}%）！要不要关掉几个程序呀？", "�
 BATTERY_LINES = ["主人！电量只剩 {p}% 了，快去充电吧！", "呜……电池快没电了（{p}%），奶蛙好饿……"]
 HUNGRY_IDLE_LINES = ["肚子咕噜咕噜……主人，奶蛙饿了……", "想吃好吃的……（偷看主人）", "饿到没力气卖萌了……"]
 SAD_LINES = ["主人好久没理奶蛙了……", "奶蛙有点寂寞……摸摸头好不好？", "（蹲在角落画圈圈）"]
+OUTFIT_LINES = ["主人帮奶蛙换装啦～好看吗？", "嘿嘿，这身怎么样？(*/ω＼*)", "奶蛙变得更可爱了！对吧对吧？",
+                "今天的奶蛙是时尚限定版✧"]
+OUTFIT_OFF_LINES = ["清清爽爽～原味奶蛙也很可爱吧？", "全部脱掉啦，好轻松～"]
 POP_LINES = ["啪！……又变回来了(｡•́︿•̀｡)", "噗咻——！奶蛙回来啦", "呜哇！屁股着地！"]
 
 DEFAULTS = {"size": 0.6, "walk": True, "follow": False, "remind_min": 0, "affection": 0,
             "sound": True, "volume": 0.6, "eat_files": True, "eaten": 0,
             "hide_fullscreen": True, "chime": True, "sys_watch": True,
             "pomo_focus": 25, "pomo_break": 5, "pomos_done": 0,
-            "reminders": [], "hunger": 80.0, "mood": 80.0}
+            "reminders": [], "hunger": 80.0, "mood": 80.0, "outfit": dict(outfit.DEFAULT_OUTFIT)}
 
 
 def load_config() -> dict:
@@ -207,6 +211,10 @@ class NaiwaPet(QWidget):
         self.raw_laugh, self.laugh_ms = self._load_sheet("laugh_sheet")
         self.pose_name = "front"
         self.eyes = find_eyes(self.raw["front"].toImage())
+        # 装扮用的锚点（头顶、眼睛、脖子），每张图、大笑的每一帧各算一次
+        self.anchors = {n: outfit.anchors(px.toImage()) for n, px in self.raw.items()}
+        # 大笑时弯着腰、闭着眼：脖子比站着时低
+        self.laugh_anchors = [outfit.anchors(px.toImage(), neck_ratio=0.26) for px in self.raw_laugh]
         self._rescale()
 
         self.state = "idle"   # idle / walk / follow / look_away / sleep / eat / drag / fall
@@ -555,22 +563,27 @@ class NaiwaPet(QWidget):
         p.setRenderHint(QPainter.SmoothPixmapTransform)
 
         front = False
+        facing = 0                          # 装扮用：-1 朝左，1 朝右，0 正面/背面
         climbing = self.state == "travel" and self.travel.get("vy", 0) < -0.6
         if climbing:
-            pix = self.pix["back"]          # 往上爬：背对着你
+            key = "back"                    # 往上爬：背对着你
         elif self.state in ("walk", "follow", "travel"):
-            pix = self.pix["side_right" if self.direction > 0 else "side"]
+            key = "side_right" if self.direction > 0 else "side"
+            facing = 1 if self.direction > 0 else -1
         elif self.state == "look_away":
-            pix = self.pix["back"]
+            key = "back"
         elif self.state == "laugh":
-            pix = self.laugh_frames[self._laugh_frame()]
+            key = self._laugh_frame()       # 大笑动画的第几帧
         elif self.state == "pose":
-            pix = self.pix[self.pose_name]
+            key = self.pose_name
         elif self.state == "watch":
             # 原图朝左看；鼠标在右边就换镜像，转过去看你
-            pix = self.pix["look_right" if QCursor.pos().x() > self.cx else "look"]
+            key = "look_right" if QCursor.pos().x() > self.cx else "look"
+            facing = 1 if key == "look_right" else -1
         else:
-            pix, front = self.pix["front"], True
+            key, front = "front", True
+        pix = self.laugh_frames[key] if isinstance(key, int) else self.pix[key]
+        anchor = self.laugh_anchors[key] if isinstance(key, int) else self.anchors[key]
 
         sx = sy = 1.0
         lift = tilt = 0.0
@@ -652,6 +665,7 @@ class NaiwaPet(QWidget):
                 self._draw_eyes(p, origin, "happy")
             elif self.blink_left > 0:
                 self._draw_eyes(p, origin, "blink")
+        outfit.draw(p, origin, anchor, self.cfg["size"], self.cfg["outfit"], facing, self.t)
         p.restore()
 
         if self.state == "nibble":
@@ -1041,6 +1055,41 @@ class NaiwaPet(QWidget):
             info = m.addAction(summary)
             info.setEnabled(False)
 
+    # ---------- 装扮 ----------
+    def _add_outfit_menu(self, m: QMenu) -> None:
+        cur = self.cfg["outfit"]
+        for part, title, options in (("hat", "帽子", outfit.HATS), ("glasses", "眼镜", outfit.GLASSES),
+                                     ("scarf", "围巾", outfit.SCARVES)):
+            sub = m.addMenu(f"{title}：{options[cur.get(part, 'none')]}")
+            for k, label in options.items():
+                a = sub.addAction(label)
+                a.setCheckable(True)
+                a.setChecked(cur.get(part, "none") == k)
+                a.triggered.connect(lambda _=False, pt=part, v=k: self.set_outfit(pt, v))
+        blush = QAction("腮红", m, checkable=True, checked=bool(cur.get("blush")))
+        blush.toggled.connect(lambda on: self.set_outfit("blush", on))
+        m.addAction(blush)
+        m.addSeparator()
+        m.addAction("随机搭配", lambda: self.set_outfit(None, outfit.random_outfit()))
+        m.addAction("全部取下", lambda: self.set_outfit(None, dict(outfit.DEFAULT_OUTFIT)))
+
+    def set_outfit(self, part: str | None, value) -> None:
+        if part is None:
+            self.cfg["outfit"] = dict(value)
+        else:
+            self.cfg["outfit"] = {**self.cfg["outfit"], part: value}
+        self._save()
+        self._touch()
+        self._wake()
+        bare = self.cfg["outfit"] == outfit.DEFAULT_OUTFIT
+        if not bare:
+            self._hearts(3)
+            self._mood(3)
+            self.happy_left = 2
+        if self.state in ("walk", "follow", "look_away", "pose"):
+            self._set_state("idle", 4)        # 停下来给主人看看
+        self.say(random.choice(OUTFIT_OFF_LINES if bare else OUTFIT_LINES), 2.5)
+
     # ---------- 吃文件 ----------
     def _dropped_paths(self, mime) -> list[Path]:
         if not mime.hasUrls():
@@ -1078,10 +1127,14 @@ class NaiwaPet(QWidget):
         self.eat_paths(paths)
 
     # ---------- 右键菜单召唤 ----------
-    def summon_eat(self, paths: list[Path]) -> None:
-        """资源管理器右键"让奶蛙吃掉"：多选时每个文件各来一次，攒一小会儿一起吃。"""
+    def summon_eat(self, paths: list[Path], at_phys: list | None = None) -> None:
+        """资源管理器右键"让奶蛙吃掉"：多选时每个文件各来一次，攒一小会儿一起吃。
+
+        at_phys：文件图标在屏幕上的位置（物理像素，由 locate.py 读出来）；没有就用鼠标位置。
+        """
         if not self.summon_queue:
-            self.summon_target = QCursor.pos()   # 刚点完右键菜单，鼠标就在文件旁边
+            pt = phys_to_logical(*at_phys) if at_phys else None
+            self.summon_target = pt or QCursor.pos()
         self.summon_queue += [p for p in paths if p not in self.summon_queue]
         self.summon_timer.start(400)
 
@@ -1106,10 +1159,10 @@ class NaiwaPet(QWidget):
         self.last_click = now
         if self.pump_streak < 3 and self.inflate == 0:
             return False                      # 前两下还是普通的点
-        if self.state not in ("idle", "watch", "look_away", "pose", "walk", "follow", "eat"):
+        if self.state not in ("idle", "watch", "look_away", "pose", "walk", "follow", "eat", "laugh", "sleep"):
             return False
         if self.state != "idle":
-            self._set_state("idle", 5)
+            self._set_state("idle", 5)          # 笑到一半、睡着了也停下来，开始吹气（会顺便停掉笑声）
         self.inflate = min(1.0, self.inflate + PUMP_STEP)
         self.jump_t = -1
         stage = int(self.inflate * (len(INFLATE_LINES) - 1))
@@ -1439,14 +1492,14 @@ class NaiwaPet(QWidget):
             self.vx = max(-1500, min(1500, self.vx))
             self.vy = max(-1500, min(1500, self.vy))
             self._set_state("fall", 0)
-        elif self.state == "laugh":
-            self.say(random.choice(["哈哈哈哈哈", "停不下来了啦——"]), 1.5)   # 笑的时候只能笑，不插配音
         elif self.state == "balloon":
             self._pop_balloon()                 # 飞着的时候再点一下：戳破
         elif self.state in ("travel", "nibble"):
             pass                                # 忙着呢
         elif self._pump():
-            pass                                # 连点：在吹气
+            pass                                # 连点：在吹气（优先于大笑，不然笑起来就吹不动了）
+        elif self.state == "laugh":
+            self.say(random.choice(["哈哈哈哈哈", "停不下来了啦——"]), 1.5)   # 笑的时候只能笑，不插配音
         elif not self._wake():
             self.jump_t = 0
             pool = LINES + (LOVE_LINES if self.cfg["affection"] >= 20 else [])
@@ -1502,6 +1555,8 @@ class NaiwaPet(QWidget):
             pose_menu = m.addMenu("摆姿势")
             pose_menu.addAction("练功", lambda: self.pose("kungfu", 5, "哈！"))
             pose_menu.addAction("抱手臂", lambda: self.pose("cross_arms", 5, "嗯哼"))
+
+        self._add_outfit_menu(m.addMenu("装扮"))
 
         eat_menu = m.addMenu("吃文件")
         eat = QAction("允许吃文件（拖到我身上）", eat_menu, checkable=True, checked=self.cfg["eat_files"])
@@ -1606,18 +1661,27 @@ class NaiwaPet(QWidget):
         QApplication.quit()
 
 
+def phys_to_logical(x: float, y: float):
+    """物理像素（屏幕缩放之前）-> Qt 坐标。多屏、每块屏缩放不同也能换算。"""
+    for sc in QGuiApplication.screens():
+        g, r = sc.geometry(), sc.devicePixelRatio()
+        if g.x() <= x < g.x() + g.width() * r and g.y() <= y < g.y() + g.height() * r:
+            return QPoint(round(g.x() + (x - g.x()) / r), round(g.y() + (y - g.y()) / r))
+    return None
+
+
 INSTANCE_NAME = f"naiwa-buddy-{os.environ.get('USERNAME', 'user')}"
 LOCK_FILE = Path(os.environ.get("TEMP", HERE)) / "naiwa-buddy.lock"
 
 
-def _send_to_running(paths: list[str], wait_s: float) -> bool:
+def _send_to_running(paths: list[str], wait_s: float, at: list | None = None) -> bool:
     """把要吃的文件交给已经在运行的奶蛙。wait_s 秒内连不上就返回 False。"""
     deadline = time.time() + wait_s
     while True:
         sock = QLocalSocket()
         sock.connectToServer(INSTANCE_NAME)
         if sock.waitForConnected(300):
-            sock.write((json.dumps({"eat": paths}, ensure_ascii=False) + "\n").encode("utf-8"))
+            sock.write((json.dumps({"eat": paths, "at": at}, ensure_ascii=False) + "\n").encode("utf-8"))
             sock.flush()
             sock.waitForBytesWritten(1000)
             sock.disconnectFromServer()
@@ -1632,6 +1696,11 @@ def main() -> None:
     #       pythonw pet.py --eat 文件 ...   让奶蛙吃掉这些文件（资源管理器右键菜单用的）
     args = sys.argv[1:]
     eat = [str(Path(a).resolve()) for a in args[args.index("--eat") + 1:]] if "--eat" in args else []
+    # 先趁资源管理器还有焦点，读出文件图标的位置（物理像素）
+    at = None
+    if eat:
+        import locate
+        at = locate.file_icon_center(Path(eat[0]))
 
     app = QApplication(sys.argv[:1])
     app.setQuitOnLastWindowClosed(False)   # 隐藏到托盘时不退出
@@ -1640,7 +1709,7 @@ def main() -> None:
     lock.setStaleLockTime(0)
     if not lock.tryLock(100):
         if eat:
-            _send_to_running(eat, wait_s=15)   # 等它启动好再交过去
+            _send_to_running(eat, wait_s=15, at=list(at) if at else None)   # 等它启动好再交过去
         sys.exit(0)
 
     pet = NaiwaPet()
@@ -1657,14 +1726,14 @@ def main() -> None:
                     msg = json.loads(bytes(sock.readLine()).decode("utf-8"))
                 except ValueError:
                     continue
-                pet.summon_eat([Path(p) for p in msg.get("eat", [])])
+                pet.summon_eat([Path(p) for p in msg.get("eat", [])], msg.get("at"))
         sock.readyRead.connect(read)
         sock.disconnected.connect(sock.deleteLater)
     server.newConnection.connect(on_conn)
 
     pet.show()
     if eat:
-        QTimer.singleShot(800, lambda: pet.summon_eat([Path(p) for p in eat]))
+        QTimer.singleShot(800, lambda: pet.summon_eat([Path(p) for p in eat], list(at) if at else None))
     code = app.exec()
     lock.unlock()
     sys.exit(code)

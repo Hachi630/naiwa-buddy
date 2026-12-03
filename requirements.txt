@@ -1,4 +1,5 @@
 PySide6>=6.5
+comtypes>=1.2   # 右键召唤时读取文件图标位置
 # 只有重新抠图（cut_sprites.py）时才需要
 Pillow>=10
 numpy>=1.24
