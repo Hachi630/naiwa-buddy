@@ -8,6 +8,8 @@
 
 一只住在桌面上的奶蛙。会散步、眨眼、睡觉、捧腹大笑、练功，还能摸头和投喂。眼珠会跟着你的鼠标转。
 
+正面的奶蛙是拆成部件的：说话时会张嘴，开心时挥手，被拎起来时手脚乱晃，眨眼是眼皮真的盖下来，站着时偶尔跺跺脚。图是按屏幕的真实像素密度画的（高清版在 `assets/hd/`），150% 缩放的屏幕上也很清楚。拆解示意图见 [docs/naiwa_breakdown.png](docs/naiwa_breakdown.png)。
+
 ### 运行
 
 需要 Python 3.10+（Windows）。
@@ -87,6 +89,7 @@ pythonw pet.py
 - `outfit.py` - 装扮：自动找头顶、眼睛、脖子的位置，画帽子、眼镜、颈饰、脸上的小东西
 - `clothes.py` - 衣服和小裙子：找到腰和裆部的位置，上衣按轮廓剪裁
 - `tongue.py` - 舌头卷文件的动画（画在一个点不到的透明窗口上）
+- `rig.py` - 把正面的奶蛙拆成身体、左右手臂、左右腿，找出肩膀、大腿根、嘴巴的位置，让它们能单独动
 - `assets/src/` - 原图（三视图、抱手臂、练功、大笑 gif）
 - `assets/` - 处理好的图片、笑声；`assets/voice/` - 配音
 
@@ -99,6 +102,8 @@ pythonw pet.py
 ## English
 
 A little Naiwa (奶蛙, "milk frog" meme character) that lives on your desktop. It walks around, blinks, naps, laughs until it holds its belly, practises kung fu, and loves head pats and snacks. Its eyes follow your mouse.
+
+The front view is rigged from separate parts: Naiwa moves its mouth when it talks, waves when happy, flails when picked up, blinks with real eyelids and taps a foot now and then. Sprites are drawn at your screen's real pixel density (high-res copies live in `assets/hd/`), so they stay sharp at 150% scaling. See [docs/naiwa_breakdown.png](docs/naiwa_breakdown.png) for the breakdown.
 
 ### Running it
 
@@ -179,6 +184,7 @@ Mix and match, or pick "随机搭配" (random outfit). Everything is drawn in co
 - `outfit.py` - dress-up: finds the head top, eyes and neck on each sprite and draws hats, glasses, neckwear and face items
 - `clothes.py` - clothes and skirts: finds the waist and hips, and cuts tops to the sprite's silhouette
 - `tongue.py` - the tongue-grab animation (drawn on a click-through transparent window)
+- `rig.py` - splits the front view into body, arms and legs, finds the shoulders, hips and mouth, so each part can move on its own
 - `assets/src/` - source images (three-view sheet, crossed arms, kung fu, laugh gif)
 - `assets/` - processed sprites and laugh sound; `assets/voice/` - voice clips
 

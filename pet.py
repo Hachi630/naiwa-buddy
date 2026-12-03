@@ -23,6 +23,7 @@ from PySide6.QtNetwork import QLocalServer, QLocalSocket
 import outfit
 import recycle
 import shell_menu
+import rig
 import tongue
 import winsys
 from PySide6.QtGui import (QAction, QColor, QCursor, QFont, QGuiApplication, QIcon, QImage, QPainter,
@@ -238,7 +239,22 @@ class NaiwaPet(QWidget):
         self.iris: dict[str, list] = {}  # 每张图眼睛的绿色，第一次用到时再算
         self.gaze = [0.0, 0.0]          # 眼珠往哪边看（-1 ~ 1），跟着鼠标
         # 装扮用的锚点（头顶、眼睛、脖子），每张图、大笑的每一帧各算一次
-        self.anchors = {n: outfit.anchors(px.toImage()) for n, px in self.raw.items()}
+        # 高清版（3 倍大，assets/hd/）：只用来画，位置还是按普通版算。没有高清版的就用普通版
+        self.hd = {n: QPixmap(str(ASSETS / "hd" / f"{n}.png")) for n in self.raw
+                   if (ASSETS / "hd" / f"{n}.png").exists()}
+        self.anchors = {n: outfit.anchors(px.toImage(), hd=self.hd[n].toImage() if n in self.hd else None)
+                        for n, px in self.raw.items()}
+        # 正面拆成部件（身体、手臂、腿），能单独动。拆不出来就还是整张图
+        self.rig = rig.build(self.raw["front"].toImage(), self.hd["front"].toImage()) if "front" in self.hd else None
+        if self.rig:
+            # 衣服按"去掉手臂的身体"来剪，手臂抬起来时不会留下一块袖子
+            self.anchors["front"]["mask"] = outfit.clothes.silhouette(self.rig.layers["body"])
+            self.anchors["front"]["mask_scale"] = 1 / self.rig.scale
+        self.limbs = {"arm_l": 0.0, "arm_r": 0.0, "leg_l": 0.0, "leg_r": 0.0, "lift_l": 0.0, "lift_r": 0.0,
+                      "mouth": 0.0}
+        self.next_tap = 4.0             # 站着时偶尔跺一下脚
+        self.tap = None
+        self.say_t = -10.0
         # 大笑时弯着腰、闭着眼：脖子比站着时低
         self.laugh_anchors = [outfit.anchors(px.toImage(), neck_ratio=0.26) for px in self.raw_laugh]
         self._rescale()
@@ -315,6 +331,18 @@ class NaiwaPet(QWidget):
         self.pix = {n: p.scaledToHeight(int(p.height() * s), Qt.SmoothTransformation) for n, p in self.raw.items()}
         self.laugh_frames = [p.scaledToHeight(int(p.height() * s), Qt.SmoothTransformation) for p in self.raw_laugh]
         self.pet_h = self.pix["front"].height()
+        # 真正拿来画的图：按屏幕的实际像素密度（150% 缩放 = 1.5 倍）准备，避免被系统再放大一次变糊
+        dpr = max((sc.devicePixelRatio() for sc in QGuiApplication.screens()), default=1.0)
+
+        def sharp(src: QPixmap, logical: QPixmap) -> QPixmap:
+            out = src.scaled(round(logical.width() * dpr), round(logical.height() * dpr),
+                             Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
+            out.setDevicePixelRatio(dpr)
+            return out
+
+        self.draw_pix = {n: sharp(self.hd.get(n, self.raw[n]), self.pix[n]) for n in self.raw}
+        self.draw_laugh = [sharp(r, l) for r, l in zip(self.raw_laugh, self.laugh_frames)]
+        self.rig_pix = rig.sharp_layers(self.rig, s, dpr) if self.rig else {}
         # 窗口要比奶蛙高出一截：变气球时身子拉长、还被绳子吊起来，头顶还可能戴着高帽子、马尾，
         # 再加上对话气泡。不留够的话气泡会被挤下来盖住脸（透明的地方鼠标点不到，不影响操作）
         headroom = self.pet_h * (BALLOON_SY + 0.3) + BALLOON_STRING * s / 0.6
@@ -339,6 +367,7 @@ class NaiwaPet(QWidget):
         self.state, self.state_time, self.state_len = s, 0.0, length
 
     def say(self, text: str, secs: float = 3.0) -> None:
+        self.say_t = self.t                 # 说话时嘴巴动一会儿
         self.bubble_text, self.bubble_left = text, secs
 
     def _hearts(self, n: int = 5) -> None:
@@ -453,6 +482,7 @@ class NaiwaPet(QWidget):
             self.next_blink = random.uniform(2.5, 6) if random.random() > 0.2 else 0.25  # 偶尔连眨两下
         self.blink_left = max(0.0, self.blink_left - dt)
         self._update_gaze(dt)
+        self._update_limbs(dt)
 
         # 粒子
         for p in self.particles:
@@ -713,7 +743,12 @@ class NaiwaPet(QWidget):
         from_back = key == "back"           # 背对着你：披风在前面
         if not from_back:
             outfit.draw_back(p, origin, anchor, s, self.cfg["outfit"], facing, self.t, raw_size)
-        p.drawPixmap(origin, pix)
+        rigged = key == "front" and self.rig is not None
+        if rigged:
+            self._draw_rig(p, origin, ("leg_l", "leg_r", "body"))
+        else:
+            dp = self.draw_laugh[key] if isinstance(key, int) else self.draw_pix[key]
+            p.drawPixmap(QRectF(origin.x(), origin.y(), pix.width(), pix.height()), dp, QRectF(dp.rect()))
         if from_back:
             outfit.draw_back(p, origin, anchor, s, self.cfg["outfit"], facing, self.t, raw_size)
         if front:
@@ -721,13 +756,23 @@ class NaiwaPet(QWidget):
                 self._draw_eyes(p, origin, "sleep")
             elif self.happy_left > 0 or self.state in ("eat", "nibble", "balloon") or self.inflate > 0.4:
                 self._draw_eyes(p, origin, "happy")
-            elif self.blink_left > 0:
+            elif self.blink_left > 0 and not rigged:
                 self._draw_eyes(p, origin, "blink")
             else:
                 self._draw_gaze(p, origin, key)
+                if rigged and self.blink_left > 0:
+                    self._draw_lids(p, origin)
+            if rigged:
+                self._draw_mouth(p, origin)
         elif isinstance(key, str) and key != "back" and self.state not in ("sleep", "eat", "nibble", "balloon"):
             self._draw_gaze(p, origin, key)      # 抱手臂、练功、侧身走路时眼珠也跟着鼠标
-        outfit.draw(p, origin, anchor, s, self.cfg["outfit"], facing, self.t, back=from_back)
+        if rigged:
+            # 衣服 → 手臂（手在衣服前面）→ 其他配件
+            outfit.draw(p, origin, anchor, s, self.cfg["outfit"], facing, self.t, only="dress")
+            self._draw_rig(p, origin, ("arm_l", "arm_r"))
+            outfit.draw(p, origin, anchor, s, self.cfg["outfit"], facing, self.t, only="acc")
+        else:
+            outfit.draw(p, origin, anchor, s, self.cfg["outfit"], facing, self.t, back=from_back)
         p.restore()
 
         if self.state == "nibble":
@@ -751,6 +796,120 @@ class NaiwaPet(QWidget):
                 return i
             ms -= d
         return len(self.laugh_ms) - 1
+
+    # ---------- 拆成部件的正面：手、脚、嘴、眼皮 ----------
+    def _update_limbs(self, dt: float) -> None:
+        """按现在的状态算出手臂、腿该摆到哪，再平滑地靠过去。角度：正数 = 顺时针。"""
+        st, t = self.state, self.t
+        b = math.sin(t * 2.2)
+        tgt = {"arm_l": 1.5 * b, "arm_r": -1.5 * b, "leg_l": 0.0, "leg_r": 0.0, "lift_l": 0.0, "lift_r": 0.0}
+        speed = 10.0
+        if st == "drag":                                   # 被拎着：腿晃来晃去，手举起来
+            sw = math.sin(t * 7)
+            tgt.update(arm_l=35 + sw * 6, arm_r=-35 + sw * 6, leg_l=sw * 12, leg_r=sw * 12)
+            speed = 14
+        elif st == "fall":
+            tgt.update(arm_l=45, arm_r=-45, leg_l=-8, leg_r=8)
+            speed = 16
+        elif st == "balloon" or self.inflate > 0.4:        # 吹成气球：手脚张开、腿晃
+            sw = math.sin(t * 3)
+            tgt.update(arm_l=28 + sw * 5, arm_r=-28 + sw * 5, leg_l=-6 + sw * 6, leg_r=6 + sw * 6)
+        elif st in ("nibble", "eat"):                      # 啃东西：双手往中间捧着
+            tgt.update(arm_l=-14, arm_r=14)
+        elif st == "tongue":
+            tgt.update(arm_l=12, arm_r=-12)
+        elif st == "sleep":
+            tgt.update(arm_l=0.5 * b, arm_r=-0.5 * b)
+        elif self.happy_left > 0:                          # 开心：右手挥一挥
+            tgt.update(arm_r=-38 + math.sin(t * 13) * 14, arm_l=6)
+        elif st in ("idle", "watch"):
+            # 偶尔跺一下脚
+            self.next_tap -= dt
+            if self.next_tap <= 0 and self.tap is None:
+                self.tap = {"leg": random.choice(("l", "r")), "t": 0.0}
+                self.next_tap = random.uniform(4, 9)
+        if self.tap:
+            self.tap["t"] += dt
+            k = self.tap["t"] / 0.35
+            if k >= 1:
+                self.tap = None
+            else:
+                tgt["lift_" + self.tap["leg"]] = -5 * math.sin(math.pi * k)
+                speed = max(speed, 30)
+        a = min(1.0, dt * speed)
+        for key, v in tgt.items():
+            self.limbs[key] += (v - self.limbs[key]) * a
+        # 说话：开始说话后的 1.4 秒里嘴巴一张一合
+        talking = self.bubble_left > 0 and t - self.say_t < 1.4 and st not in ("sleep", "nibble", "eat", "tongue")
+        mouth = abs(math.sin((t - self.say_t) * 13)) if talking else 0.0
+        self.limbs["mouth"] += (mouth - self.limbs["mouth"]) * min(1.0, dt * 25)
+
+    def _draw_rig(self, p: QPainter, origin: QPointF, parts: tuple) -> None:
+        s = self.cfg["size"]
+        L = self.limbs
+        for part in parts:
+            if part.startswith("arm"):
+                rig.draw_part(p, origin, s, self.rig, self.rig_pix[part], part, L[part])
+            elif part.startswith("leg"):
+                rig.draw_part(p, origin, s, self.rig, self.rig_pix[part], part, L[part], L["lift_" + part[-1]])
+            else:
+                rig.draw_part(p, origin, s, self.rig, self.rig_pix[part], part)
+
+    def _draw_mouth(self, p: QPainter, origin: QPointF) -> None:
+        """说话时张嘴：嘴线位置画一个会开合的小嘴，里面有舌头。"""
+        m = self.limbs["mouth"]
+        if m < 0.05:
+            return
+        s = self.cfg["size"]
+        mx, my, mw, mh = self.rig.mouth
+        cx = origin.x() + (mx + mw / 2) * s
+        cy = origin.y() + (my + mh / 2) * s
+        w = mw * s * 0.62
+        h = (mh + 7 * m) * s
+        p.save()
+        p.setRenderHint(QPainter.Antialiasing)
+        path = QPainterPath()
+        path.moveTo(cx - w / 2, cy - h * 0.15)
+        path.quadTo(cx, cy - h * 0.35, cx + w / 2, cy - h * 0.15)
+        path.quadTo(cx, cy + h * 1.0, cx - w / 2, cy - h * 0.15)
+        p.setPen(QPen(QColor(70, 45, 20), max(1.0, 1.2 * s / 0.6)))
+        p.setBrush(QColor(110, 35, 40))
+        p.drawPath(path)
+        p.setClipPath(path)
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor(235, 110, 130))
+        p.drawEllipse(QPointF(cx, cy + h * 0.55), w * 0.32, h * 0.32)
+        p.restore()
+
+    def _draw_lids(self, p: QPainter, origin: QPointF) -> None:
+        """眨眼：眼皮从上往下盖下来再抬起（0.12 秒），边上一条睫毛线。"""
+        s = self.cfg["size"]
+        k = math.sin(math.pi * (1 - self.blink_left / 0.12))      # 0 → 1 → 0
+        for rect, _ in self.eyes:
+            r = QRectF(origin.x() + rect.x() * s, origin.y() + rect.y() * s, rect.width() * s, rect.height() * s)
+            eye = QPainterPath()
+            eye.addEllipse(r.adjusted(-0.5, -0.5, 0.5, 0.5))
+            edge = r.top() + r.height() * k
+            p.save()
+            p.setRenderHint(QPainter.Antialiasing)
+            p.setClipPath(eye)
+            p.setPen(Qt.NoPen)
+            p.setBrush(self.rig.lid)
+            lid = QPainterPath()
+            lid.moveTo(r.left() - 2, r.top() - 2)
+            lid.lineTo(r.right() + 2, r.top() - 2)
+            lid.lineTo(r.right() + 2, edge - r.height() * 0.12)
+            lid.quadTo(r.center().x(), edge + r.height() * 0.18, r.left() - 2, edge - r.height() * 0.12)
+            p.drawPath(lid)
+            p.setClipping(False)
+            p.setPen(QPen(QColor(70, 55, 25), max(1.2, 2.0 * s), Qt.SolidLine, Qt.RoundCap))
+            p.setBrush(Qt.NoBrush)
+            lash = QPainterPath()
+            lash.moveTo(r.left() + 1, edge - r.height() * 0.08)
+            lash.quadTo(r.center().x(), edge + r.height() * 0.16, r.right() - 1, edge - r.height() * 0.08)
+            if k > 0.25:
+                p.drawPath(lash)
+            p.restore()
 
     # ---------- 眼珠跟着鼠标 ----------
     def _update_gaze(self, dt: float) -> None:
@@ -778,7 +937,8 @@ class NaiwaPet(QWidget):
     def _draw_gaze(self, p: QPainter, origin: QPointF, key: str = "front") -> None:
         """把原图里的眼珠挪向鼠标：在眼眶里填上眼睛的绿色，再把原来的眼珠平移过去画。"""
         s = self.cfg["size"]
-        src = self.raw[key]
+        src = self.hd.get(key, self.raw[key])          # 用高清版的眼珠
+        f = src.width() / self.raw[key].width()
         if key == "front":
             rects = [r for r, _ in self.eyes]
         else:
@@ -803,7 +963,7 @@ class NaiwaPet(QWidget):
             inner.addEllipse(moved.adjusted(r.width() * 0.12, r.height() * 0.12,
                                             -r.width() * 0.12, -r.height() * 0.12))
             p.setClipPath(inner, Qt.IntersectClip)
-            p.drawPixmap(moved, src, rect)
+            p.drawPixmap(moved, src, QRectF(rect.x() * f, rect.y() * f, rect.width() * f, rect.height() * f))
             p.restore()
 
     def _draw_eyes(self, p: QPainter, origin: QPointF, mode: str) -> None:

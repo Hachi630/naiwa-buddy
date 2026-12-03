@@ -403,8 +403,46 @@ def make_icon() -> None:
     print("naiwa.ico")
 
 
+HD_SCALE = 3          # 高清版是普通版的几倍大（普通版用来算位置，高清版用来画）
+HD_DIR = OUT / "hd"
+NO_HD = {"kungfu"}    # 原图太小（200 像素），放大也不会更清楚，就不做高清版
+
+
+def hd_sprites() -> None:
+    """同样的抠图流程，但缩到 3 倍高度，存到 assets/hd/。原图分辨率不够的跳过。"""
+    HD_DIR.mkdir(exist_ok=True)
+    src = Image.open(SRC / "three_view.jpg")
+    for name, l, t, r, b in CROPS:
+        sprite = remove_bg(src.crop((l, t, r, b)))
+        sprite = fit_height(sprite.crop(sprite.getbbox()), TARGET_H * HD_SCALE)
+        sprite.save(HD_DIR / f"{name}.png")
+        print(f"hd/{name}.png  {sprite.size}")
+    Image.open(HD_DIR / "side.png").transpose(Image.FLIP_LEFT_RIGHT).save(HD_DIR / "side_right.png")
+    ref = reference_colours()
+    for file, name, h in POSES:
+        if name in NO_HD:
+            continue
+        img = Image.open(SRC / file)
+        img = remove_bg(img, min_light=150, max_sat=50, holes=True) if img.mode != "RGBA" else img
+        img = img.crop(img.getbbox())
+        if name in GRAFT_LEGS:
+            img = graft_legs(img)
+        img = fit_height(img, h * HD_SCALE)
+        if COLOUR_REF:
+            img = match_colours([img], ref)[0]
+        img.save(HD_DIR / f"{name}.png")
+        print(f"hd/{name}.png  {img.size}")
+        if name in MIRROR:
+            img.transpose(Image.FLIP_LEFT_RIGHT).save(HD_DIR / f"{name}_right.png")
+
+
 if __name__ == "__main__":
-    three_view()
-    poses()
-    laugh_gif()
-    make_icon()
+    import sys
+    if "--hd" in sys.argv:          # 只重新生成高清版
+        hd_sprites()
+    else:
+        three_view()
+        poses()
+        laugh_gif()
+        make_icon()
+        hd_sprites()

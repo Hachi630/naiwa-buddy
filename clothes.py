@@ -88,6 +88,14 @@ def silhouette(img: QImage) -> QRegion:
     return QRegion(QBitmap.fromImage(mask))
 
 
+def clip_body(p: QPainter, an: dict) -> None:
+    """只在奶蛙身上画（轮廓有高清版就用高清版，边缘更平滑）。"""
+    k = an.get("mask_scale", 1.0)
+    p.scale(k, k)
+    p.setClipRegion(an["mask"])
+    p.scale(1 / k, 1 / k)
+
+
 # ---------- 画 ----------
 def draw(p: QPainter, origin: QPointF, an: dict, s: float, kind: str, facing: int, t: float, back: bool) -> None:
     p.save()
@@ -135,7 +143,7 @@ def _top(p: QPainter, an: dict, st: dict, kind: str, back: bool, facing: int) ->
     ny = an["neck_y"] + (h * 0.06 if kind in ("floral", "tutu") else 0)   # 吊带裙从胸口开始
     wy = an["waist_y"]
     p.save()
-    p.setClipRegion(an["mask"])
+    clip_body(p, an)
     body = QPainterPath()
     body.moveTo(cx - W * 1.2, ny)
     body.quadTo(cx, ny + h * (0.035 if not back else 0.0), cx + W * 1.2, ny)   # 领口往下弯一点
@@ -222,7 +230,7 @@ def _top(p: QPainter, an: dict, st: dict, kind: str, back: bool, facing: int) ->
     if kind == "kunoichi":
         if not back:
             p.save()
-            p.setClipRegion(an["mask"])                          # 白边别画到身体外面
+            clip_body(p, an)                                      # 白边别画到身体外面
             p.setPen(QPen(QColor(255, 255, 255), 1.6))          # 交领的白边
             p.drawLine(QPointF(fx - W * 0.42, an["neck_y"]), QPointF(fx + W * 0.05, fy + h * 0.07))
             p.drawLine(QPointF(fx + W * 0.42, an["neck_y"]), QPointF(fx - W * 0.05, fy + h * 0.07))

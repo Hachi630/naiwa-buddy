@@ -76,7 +76,7 @@ def _span(row: np.ndarray, near_x: float) -> tuple[int, int] | None:
     return int(best[0]), int(best[-1])
 
 
-def anchors(img: QImage, neck_ratio: float = 0.19) -> dict:
+def anchors(img: QImage, neck_ratio: float = 0.19, hd: QImage | None = None) -> dict:
     """找出一张图的头顶、头宽、眼睛、脖子位置（原图像素坐标）。
 
     neck_ratio：找不到眼睛（背面、闭眼大笑）时，脖子在头顶往下多少（占图高的比例）。
@@ -132,23 +132,28 @@ def anchors(img: QImage, neck_ratio: float = 0.19) -> dict:
                 break
     return {"top": (top_x, float(y0)), "head_w": head_w, "eyes": eyes,
             "neck_y": float(neck_y), "neck": (float(neck_span[0]), float(neck_span[1])), **body,
-            "mask": clothes.silhouette(img), "hand": hand}
+            "mask": clothes.silhouette(hd if hd is not None else img),
+            "mask_scale": (img.width() / hd.width()) if hd is not None else 1.0, "hand": hand}
 
 
 # ---------- 画 ----------
 def draw(p: QPainter, origin: QPointF, an: dict, s: float, outfit: dict, facing: int = 0, t: float = 0.0,
-         back: bool = False) -> None:
+         back: bool = False, only: str | None = None) -> None:
     """在已经变换好的坐标系里画配件。origin = 图片左上角，s = 图片缩放，facing：-1 朝左 / 1 朝右 / 0 正面。
 
     back：背对着你（领结、铃铛这些挂在胸前的东西就看不到了）。
+    only："dress" 只画衣服，"acc" 只画衣服以外的配件（拆成部件时，手臂要夹在两者中间画）。
     """
     def P(x: float, y: float) -> QPointF:
         return QPointF(origin.x() + x * s, origin.y() + y * s)
 
     p.save()
     p.setRenderHint(QPainter.Antialiasing)
-    if outfit.get("dress", "none") != "none" and "crotch_y" in an:
+    if outfit.get("dress", "none") != "none" and "crotch_y" in an and only != "acc":
         clothes.draw(p, origin, an, s, outfit["dress"], facing, t, back)
+    if only == "dress":
+        p.restore()
+        return
     neck = outfit.get("scarf", "none")
     if neck in ("red", "blue", "stripe"):
         _scarf(p, P, an, s, neck, facing, t)
