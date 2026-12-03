@@ -39,24 +39,78 @@ def _find_once(u, path: Path) -> tuple[int, int] | None:
     from comtypes.gen.UIAutomationClient import TreeScope_Descendants, UIA_NamePropertyId
     # 1) 焦点元素就是这个文件（点完右键菜单后通常是这样）
     el = u.GetFocusedElement()
-    if el is not None and el.CurrentControlType in (UIA_ListItem, UIA_DataItem, UIA_TreeItem) \
+    if el and el.CurrentControlType in (UIA_ListItem, UIA_DataItem, UIA_TreeItem) \
             and _matches(el.CurrentName, path):
         return _icon_point(el.CurrentBoundingRectangle)
     # 2) 在前台窗口（资源管理器或桌面）里按名字找
     fg = ctypes.windll.user32.GetForegroundWindow()
     if not fg:
         return None
-    root = u.ElementFromHandle(fg)
-    for name in (path.name, path.stem):
-        hit = root.FindFirst(TreeScope_Descendants, u.CreatePropertyCondition(UIA_NamePropertyId, name))
-        if hit is not None and hit.CurrentControlType in (UIA_ListItem, UIA_DataItem, UIA_TreeItem):
-            return _icon_point(hit.CurrentBoundingRectangle)
+    hit = _search(u, fg, path)
+    if hit:
+        return hit
+    # 3) 前台不是资源管理器（焦点被别的窗口抢走了）：把所有资源管理器窗口和桌面都找一遍
+    for hwnd in _explorer_windows():
+        if hwnd != fg:
+            hit = _search(u, hwnd, path)
+            if hit:
+                return hit
     return None
+
+
+def _search(u, hwnd, path: Path) -> tuple[int, int] | None:
+    from comtypes.gen.UIAutomationClient import TreeScope_Descendants, UIA_NamePropertyId
+    try:
+        root = u.ElementFromHandle(hwnd)
+    except Exception:
+        return None
+    for name in (path.name, path.stem):
+        try:
+            hit = root.FindFirst(TreeScope_Descendants, u.CreatePropertyCondition(UIA_NamePropertyId, name))
+            # 找不到时 comtypes 给的是"空指针"而不是 None，要用 bool 判断，不然一碰就报错
+            if hit and hit.CurrentControlType in (UIA_ListItem, UIA_DataItem, UIA_TreeItem) \
+                    and not hit.CurrentIsOffscreen:
+                return _icon_point(hit.CurrentBoundingRectangle)
+        except (ValueError, OSError):
+            continue
+    return None
+
+
+def _explorer_windows() -> list[int]:
+    """所有资源管理器窗口（从上到下的顺序）+ 桌面。"""
+    import ctypes
+    from ctypes import wintypes
+    u32 = ctypes.windll.user32
+    out = []
+    buf = ctypes.create_unicode_buffer(64)
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def cb(h, _):
+        u32.GetClassNameW(h, buf, 64)
+        if buf.value in ("CabinetWClass", "Progman", "WorkerW") and u32.IsWindowVisible(h):
+            out.append(h)
+        return True
+
+    u32.EnumWindows(cb, 0)
+    return out
+
+
+def _dpi_aware() -> None:
+    """声明支持高 DPI。不声明的话，Windows 给的坐标是缩放过的"假"坐标，换算后会偏到左上角。"""
+    import ctypes
+    try:
+        ctypes.windll.user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))   # Per-Monitor v2
+    except (AttributeError, OSError):
+        try:
+            ctypes.windll.shcore.SetProcessDpiAwareness(2)
+        except (AttributeError, OSError):
+            pass
 
 
 def file_icon_center(path: Path, tries: int = 4) -> tuple[int, int] | None:
     """文件图标中心的物理像素坐标；找不到时返回 None（调用方退回用鼠标位置）。"""
     import time
+    _dpi_aware()
     try:
         import comtypes
         comtypes.CoInitialize()

@@ -6,7 +6,7 @@
 
 ## 中文
 
-一只住在桌面上的奶蛙。会散步、眨眼、睡觉、捧腹大笑、练功，还能摸头和投喂。
+一只住在桌面上的奶蛙。会散步、眨眼、睡觉、捧腹大笑、练功，还能摸头和投喂。眼珠会跟着你的鼠标转。
 
 ### 运行
 
@@ -31,13 +31,13 @@ pythonw pet.py
 | 鼠标在头上来回蹭 | 摸头，好感度 +1 |
 | 连续快速点它 | 越吹越鼓，变成气球飞起来；飞的时候再点一下就"啪"地戳破 |
 | 把文件拖到它身上 | 吃掉文件 = 送进回收站（可以还原） |
-| 右键 | 菜单：喂食、跟随鼠标、散步、哄睡、哈哈大笑、摆姿势、吃文件、配音、声音、休息提醒、大小、开机自启、退出 |
+| 右键 | 菜单：喂食、跟随鼠标、散步、哄睡、哈哈大笑、摆姿势、不知火舞模式、装扮、吃文件、配音、声音、休息提醒、大小、开机自启、退出 |
 
 **吃文件：** 从资源管理器把文件或文件夹拖到奶蛙身上，它会吃掉。文件是放进 Windows 回收站，不是永久删除，吃错了右键 → 吃文件 → 打开回收站还原。
 如果某个文件进不了回收站（比如网络盘上的、特别大的），Windows 会弹窗提醒"将被永久删除"，确认了才会删。
 它不吃磁盘根目录和自己的程序文件夹。右键 → 吃文件 可以关掉这个功能。它会把文件一口一口啃掉（掉纸屑），嚼一会儿，然后哈哈大笑。喂食也是先一口口咬，再嚼。
 
-**文件右键菜单召唤：** 右键奶蛙 → 吃文件 → 勾选"在文件右键菜单里显示'让奶蛙吃掉'"。之后在资源管理器里右键文件或文件夹就能叫奶蛙来吃：它会爬到那个文件图标的位置再开啃（用 Windows 的 UI 自动化读出图标在屏幕上的位置，读不到时用鼠标位置）（奶蛙没开的话会先把它叫出来）。Windows 11 上要先点"显示更多选项"，或者按住 Shift 再右键。这个开关写的是当前用户的注册表（`HKCU\Software\Classes`），取消勾选就会删掉；也可以运行 `python shell_menu.py install` / `uninstall`。
+**文件右键菜单召唤：** 右键奶蛙 → 吃文件 → 勾选"在文件右键菜单里显示'让奶蛙吃掉'"。之后在资源管理器里右键文件或文件夹就能叫奶蛙来吃：默认它会站在地上，伸出舌头把文件卷回嘴里吃掉（够不着就先沿着地面走近一点）；也可以在 吃文件 → 右键召唤时怎么吃 里改成"爬到文件那里啃"。文件图标的位置是用 Windows 的 UI 自动化读出来的，读不到时用鼠标位置（奶蛙没开的话会先把它叫出来）。Windows 11 上要先点"显示更多选项"，或者按住 Shift 再右键。这个开关写的是当前用户的注册表（`HKCU\Software\Classes`），取消勾选就会删掉；也可以运行 `python shell_menu.py install` / `uninstall`。
 
 同一时间只会有一只奶蛙，重复启动会自动退出。
 
@@ -54,7 +54,17 @@ pythonw pet.py
 
 ### 装扮（右键 → 装扮）
 
-帽子（派对帽、小皇冠、蝴蝶结、贝雷帽、魔法帽）、眼镜（墨镜、圆框眼镜、爱心眼镜）、围巾（红、蓝、条纹）和腮红，可以自由搭配，也可以"随机搭配"。配件是用代码画的，会跟着奶蛙的动作走（走路、侧身、大笑、变气球都戴着），设置会保存。
+- **衣服**：女仆装、水手服、魔法少女裙、巫女服、碎花连衣裙、芭蕾纱裙、哥特洛丽塔（都带小裙子）
+- **帽子**：派对帽、小皇冠、蝴蝶结、贝雷帽、魔法帽、厨师帽、绅士礼帽、猫耳朵、兔耳朵、圣诞帽、花环、天使光环、草帽、头顶小草
+- **眼镜**：墨镜、圆框眼镜、爱心眼镜、星星眼镜、单片眼镜、像素墨镜
+- **颈饰**：红/蓝/条纹围巾、小领结、铃铛项圈、珍珠项链、超人披风
+- **脸上**：小胡子、猫胡须、创可贴、星星贴纸，还有腮红
+- **素材款**：水晶头冠、晚礼服（来自 Glitch 游戏公开的 CC0 美术，见 `assets/outfit_src/glitch/LICENSE.txt`）
+- **整套搭配**：不知火舞、公主、魔法少女、女仆、水手服、巫女、哥特萝莉、芭蕾、绅士、大厨、猫猫、圣诞、度假、天使、超级英雄、派对
+
+**不知火舞模式**（右键 → 🔥 不知火舞模式）：一键换上红衣忍者装、高马尾和白发带，练功时手里拿着折扇。开着这个模式时，点它会摆个架势并随机说一句配音（"配音"菜单里的四段都是不知火舞版奶蛙的声音），台词也换成忍者口吻；关掉就换回原来的装扮。
+
+可以自由搭配，也可以"随机搭配"。所有配件都是用代码画的：上衣按奶蛙自己的轮廓剪出来，所以每个姿势都贴身；裙子从屁股那一圈蓬开。走路、侧身、背过身、大笑、变气球时都穿戴着，设置会保存。
 
 ### 小工具（右键 → 小工具，或者右键托盘图标）
 
@@ -74,7 +84,9 @@ pythonw pet.py
 - `shell_menu.py` - 资源管理器右键菜单"让奶蛙吃掉"的安装和卸载
 - `winsys.py` - 读取全屏状态、CPU、内存、电量（只用 Windows 自带接口）
 - `locate.py` - 找到资源管理器 / 桌面里文件图标的位置（右键召唤用）
-- `outfit.py` - 装扮：自动找头顶、眼睛、脖子的位置，画帽子、眼镜、围巾、腮红
+- `outfit.py` - 装扮：自动找头顶、眼睛、脖子的位置，画帽子、眼镜、颈饰、脸上的小东西
+- `clothes.py` - 衣服和小裙子：找到腰和裆部的位置，上衣按轮廓剪裁
+- `tongue.py` - 舌头卷文件的动画（画在一个点不到的透明窗口上）
 - `assets/src/` - 原图（三视图、抱手臂、练功、大笑 gif）
 - `assets/` - 处理好的图片、笑声；`assets/voice/` - 配音
 
@@ -86,7 +98,7 @@ pythonw pet.py
 
 ## English
 
-A little Naiwa (奶蛙, "milk frog" meme character) that lives on your desktop. It walks around, blinks, naps, laughs until it holds its belly, practises kung fu, and loves head pats and snacks.
+A little Naiwa (奶蛙, "milk frog" meme character) that lives on your desktop. It walks around, blinks, naps, laughs until it holds its belly, practises kung fu, and loves head pats and snacks. Its eyes follow your mouse.
 
 ### Running it
 
@@ -117,7 +129,7 @@ pythonw pet.py
 If something can't go to the Recycle Bin (e.g. on a network drive, or too large), Windows warns you that it will be permanently deleted and only deletes it if you confirm.
 It won't eat a drive root or its own program folder. You can turn the feature off under right-click → 吃文件. It nibbles the file bite by bite (with paper crumbs), chews for a bit, then has a good laugh. Feeding works the same way: bite, chew, laugh.
 
-**Summon from the file context menu:** right-click Naiwa → 吃文件 → tick "在文件右键菜单里显示'让奶蛙吃掉'" (show "let Naiwa eat it" in the file menu). Then right-click any file or folder in File Explorer to call Naiwa over: it crawls to that file's icon (located with Windows UI Automation, falling back to the mouse position) and starts nibbling (it starts the pet first if it isn't running). On Windows 11, click "Show more options" first, or hold Shift while right-clicking. The toggle writes to your own user registry (`HKCU\Software\Classes`) and unticking removes it; you can also run `python shell_menu.py install` / `uninstall`.
+**Summon from the file context menu:** right-click Naiwa → 吃文件 → tick "在文件右键菜单里显示'让奶蛙吃掉'" (show "let Naiwa eat it" in the file menu). Then right-click any file or folder in File Explorer to call Naiwa over: by default it stays on the ground and flicks its tongue out to reel the file back into its mouth (walking a little closer first if it's out of reach); you can switch to "crawl over and nibble" under 吃文件 → 右键召唤时怎么吃. The icon is located with Windows UI Automation, falling back to the mouse position (it starts the pet first if it isn't running). On Windows 11, click "Show more options" first, or hold Shift while right-clicking. The toggle writes to your own user registry (`HKCU\Software\Classes`) and unticking removes it; you can also run `python shell_menu.py install` / `uninstall`.
 
 Only one Naiwa runs at a time - launching it again just exits.
 
@@ -134,7 +146,17 @@ Settings and affection are saved to `config.json` (not tracked by git).
 
 ### Dress-up (right-click → 装扮)
 
-Hats (party hat, little crown, bow, beret, witch hat), glasses (sunglasses, round glasses, heart glasses), scarves (red, blue, striped) and blush - mix and match, or pick "随机搭配" (random outfit). The accessories are drawn in code and follow Naiwa's every move (walking, side-on, laughing, floating as a balloon); your outfit is saved.
+- **Clothes**: maid dress, sailor uniform, magical-girl dress, shrine-maiden outfit, floral sundress, ballet tutu and gothic lolita (all with little skirts)
+- **Hats**: party hat, little crown, bow, beret, witch hat, chef's hat, top hat, cat ears, bunny ears, Santa hat, flower crown, halo, straw hat and a sprout
+- **Glasses**: sunglasses, round, heart, star, monocle and pixel shades
+- **Neckwear**: red/blue/striped scarves, bow tie, bell collar, pearls and a hero cape
+- **Face**: moustache, cat whiskers, plaster, star sticker, plus blush
+- **From CC0 art**: a crystal tiara and an evening gown, taken from the public-domain Glitch game art (see `assets/outfit_src/glitch/LICENSE.txt`)
+- **Full sets**: 16 ready-made looks under "整套搭配"
+
+**Mai Shiranui mode** (right-click → 🔥 不知火舞模式): one click puts on a red kunoichi outfit, a high ponytail with a white ribbon, and a folding fan in the kung-fu pose. While it's on, clicking Naiwa strikes a pose and plays one of the four voice clips (they're all the Mai version of Naiwa's voice), with ninja-flavoured lines; switching it off restores the previous outfit.
+
+Mix and match, or pick "随机搭配" (random outfit). Everything is drawn in code: tops are cut to Naiwa's own silhouette so they fit every pose, and skirts flare out from the hips. Naiwa keeps them on while walking, side-on, from behind, laughing or floating as a balloon, and your outfit is saved.
 
 ### Tools (right-click → 小工具, or right-click the tray icon)
 
@@ -154,7 +176,9 @@ Hats (party hat, little crown, bow, beret, witch hat), glasses (sunglasses, roun
 - `shell_menu.py` - installs/removes the "让奶蛙吃掉" File Explorer context menu entry
 - `winsys.py` - reads full-screen state, CPU, memory and battery via built-in Windows APIs
 - `locate.py` - finds a file icon's position in File Explorer or on the desktop (for summoning)
-- `outfit.py` - dress-up: finds the head top, eyes and neck on each sprite and draws hats, glasses, scarves and blush
+- `outfit.py` - dress-up: finds the head top, eyes and neck on each sprite and draws hats, glasses, neckwear and face items
+- `clothes.py` - clothes and skirts: finds the waist and hips, and cuts tops to the sprite's silhouette
+- `tongue.py` - the tongue-grab animation (drawn on a click-through transparent window)
 - `assets/src/` - source images (three-view sheet, crossed arms, kung fu, laugh gif)
 - `assets/` - processed sprites and laugh sound; `assets/voice/` - voice clips
 

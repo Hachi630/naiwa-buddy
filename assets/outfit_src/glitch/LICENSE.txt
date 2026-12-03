@@ -1,0 +1,6 @@
+These images come from the Glitch game art that Tiny Speck released into the public domain (CC0 1.0).
+Downloaded from https://freesvg.org (published there by OpenClipart, "Public Domain (CC0) - free for personal
+and commercial use, no attribution required"):
+  hat-tiara.png                 https://freesvg.org/avatar-wardrobe-hat-tiara
+  dress-modern-evening-gown.png https://freesvg.org/avatar-wardrobe-dress-modern-evening-gown
+assets/outfit/glitch_*.png are single parts cropped from these sheets (the gown is tinted in code).
