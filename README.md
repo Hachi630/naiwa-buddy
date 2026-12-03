@@ -29,21 +29,46 @@ pythonw pet.py
 | 左键点它 | 跳一下，说话、说配音或者捧腹大笑（睡着时会被吵醒） |
 | 左键拖它 | 拎起来，松手会掉下去，可以扔；摔太重它会抱手臂生气 |
 | 鼠标在头上来回蹭 | 摸头，好感度 +1 |
-| 右键 | 菜单：喂食、跟随鼠标、散步、哄睡、哈哈大笑、摆姿势、配音、声音、休息提醒、大小、开机自启、退出 |
+| 连续快速点它 | 越吹越鼓，变成气球飞起来；飞的时候再点一下就"啪"地戳破 |
+| 把文件拖到它身上 | 吃掉文件 = 送进回收站（可以还原） |
+| 右键 | 菜单：喂食、跟随鼠标、散步、哄睡、哈哈大笑、摆姿势、吃文件、配音、声音、休息提醒、大小、开机自启、退出 |
 
-它还会自己散步、转身看风景、练功、抱手臂、自言自语；太久没人理或者到了深夜会睡着（"嘎觉睡"）。
+**吃文件：** 从资源管理器把文件或文件夹拖到奶蛙身上，它会吃掉。文件是放进 Windows 回收站，不是永久删除，吃错了右键 → 吃文件 → 打开回收站还原。
+如果某个文件进不了回收站（比如网络盘上的、特别大的），Windows 会弹窗提醒"将被永久删除"，确认了才会删。
+它不吃磁盘根目录和自己的程序文件夹。右键 → 吃文件 可以关掉这个功能。它会把文件一口一口啃掉（掉纸屑），嚼一会儿，然后哈哈大笑。喂食也是先一口口咬，再嚼。
+
+**文件右键菜单召唤：** 右键奶蛙 → 吃文件 → 勾选"在文件右键菜单里显示'让奶蛙吃掉'"。之后在资源管理器里右键文件或文件夹就能叫奶蛙来吃：它会爬到你点的位置再开啃（奶蛙没开的话会先把它叫出来）。Windows 11 上要先点"显示更多选项"，或者按住 Shift 再右键。这个开关写的是当前用户的注册表（`HKCU\Software\Classes`），取消勾选就会删掉；也可以运行 `python shell_menu.py install` / `uninstall`。
+
+同一时间只会有一只奶蛙，重复启动会自动退出。
+
+它还会自己散步、转身看风景、练功、抱手臂、自言自语；太久没人理或者到了深夜会睡着。闲着时常常侧身捧着肚子看着你（鼠标在哪边就转向哪边）。
 休息提醒时会扎马步喊"干巴爹"。
 
 点它时的大笑只笑一小段（`LAUGH_SHORT_MS`），右键"哈哈大笑"会把整段笑声放完。
 
 配音放在 `assets/voice/`，用在哪里由 `pet.py` 开头的 `VOICES` 决定，菜单里显示的名字在 `VOICE_NAMES`。
 
+台词是二次元桌宠的口吻，全部集中在 `pet.py` 开头的"台词"一节，可以随便改。
+
 设置和好感度保存在 `config.json`（不进 git）。
+
+### 小工具（右键 → 小工具，或者右键托盘图标）
+
+- **托盘图标**：任务栏右下角的奶蛙头像。左键单击显示/隐藏奶蛙；右键有"召回奶蛙"（找不到它时用）和所有小工具。
+- **全屏免打扰**：有程序全屏（游戏、视频）时奶蛙自动躲起来，退出全屏再回来。
+- **番茄钟**：25 分钟专注 + 5 分钟休息，循环进行。专注时奶蛙不闲聊，到点会跳出来提醒。
+- **提醒事项**：输入时间（`15:30` 或 `+20` 表示 20 分钟后）和内容，到点奶蛙会来叫你（就算在全屏也会出来）。
+- **休息提醒、整点报时**：定时提醒喝水活动；每到整点报一次时。
+- **电脑状态提醒**：CPU 持续很高、内存快满、笔记本电量低于 20% / 10% 时提醒你。
+- **饱食度和心情**：显示在右键菜单最上面，会随时间慢慢下降。喂食、吃文件涨饱食度；摸头、陪它玩涨心情；摔它会掉心情。饿了或不开心时它会念叨。
 
 ### 文件
 
 - `pet.py` - 桌宠本体。台词（`LINES` 等）、笑声长度（`LAUGH_SHORT_MS`）、点击笑的概率（`CLICK_LAUGH_CHANCE`）、配音用法（`VOICES`）都在文件开头
 - `cut_sprites.py` - 把 `assets/src/` 里的原图处理成桌宠用的图：三视图切成 `front` / `side` / `back`，姿势图统一大小，大笑 gif 抠掉灰底拼成 `laugh_sheet.png`；半身图和截断的腿会自动接上，所有图的皮肤和肚皮颜色统一成三视图的颜色（`COLOUR_REF`）。换图后重新运行
+- `recycle.py` - 把文件送进 Windows 回收站（吃文件用）
+- `shell_menu.py` - 资源管理器右键菜单"让奶蛙吃掉"的安装和卸载
+- `winsys.py` - 读取全屏状态、CPU、内存、电量（只用 Windows 自带接口）
 - `assets/src/` - 原图（三视图、抱手臂、练功、大笑 gif）
 - `assets/` - 处理好的图片、笑声；`assets/voice/` - 配音
 
@@ -78,21 +103,46 @@ pythonw pet.py
 | Left-click | It hops and says something, plays a voice line, or bursts out laughing (wakes it up if asleep) |
 | Left-drag | Pick it up; let go and it falls - you can throw it. Drop it too hard and it crosses its arms in a huff |
 | Rub the mouse back and forth over its head | Head pat, affection +1 |
-| Right-click | Menu: feed, follow the mouse, wander, put to sleep, big laugh, poses, voice lines, sound, break reminders, size, start with Windows, quit |
+| Click it rapidly | It puffs up into a balloon and floats away; click again while it's flying to pop it |
+| Drag a file onto it | It eats the file = sends it to the Recycle Bin (restorable) |
+| Right-click | Menu: feed, follow the mouse, wander, put to sleep, big laugh, poses, eat files, voice lines, sound, break reminders, size, start with Windows, quit |
 
-On its own it wanders, turns around to admire the view, practises kung fu, crosses its arms and mutters to itself. Leave it alone long enough, or keep it up late at night, and it falls asleep ("嘎觉睡").
+**Eating files:** drag files or folders from File Explorer onto Naiwa and it eats them. They go to the Windows Recycle Bin, not permanently deleted - if it ate the wrong thing, right-click → 吃文件 (eat files) → open the Recycle Bin and restore it.
+If something can't go to the Recycle Bin (e.g. on a network drive, or too large), Windows warns you that it will be permanently deleted and only deletes it if you confirm.
+It won't eat a drive root or its own program folder. You can turn the feature off under right-click → 吃文件. It nibbles the file bite by bite (with paper crumbs), chews for a bit, then has a good laugh. Feeding works the same way: bite, chew, laugh.
+
+**Summon from the file context menu:** right-click Naiwa → 吃文件 → tick "在文件右键菜单里显示'让奶蛙吃掉'" (show "let Naiwa eat it" in the file menu). Then right-click any file or folder in File Explorer to call Naiwa over: it crawls to where you clicked and starts nibbling (it starts the pet first if it isn't running). On Windows 11, click "Show more options" first, or hold Shift while right-clicking. The toggle writes to your own user registry (`HKCU\Software\Classes`) and unticking removes it; you can also run `python shell_menu.py install` / `uninstall`.
+
+Only one Naiwa runs at a time - launching it again just exits.
+
+On its own it wanders, turns around to admire the view, practises kung fu, crosses its arms and mutters to itself. Leave it alone long enough, or keep it up late at night, and it falls asleep. It often stands side-on holding its belly and watching you, turning towards whichever side your mouse is on.
 Break reminders come with a kung fu stance and a "干巴爹" (ganbatte - you can do it!).
 
 A click laugh is short (`LAUGH_SHORT_MS`); the right-click "哈哈大笑" (big laugh) plays the full laugh.
 
 Voice clips live in `assets/voice/`. Where each one is used is set by `VOICES` at the top of `pet.py`, and their menu labels by `VOICE_NAMES`.
 
+The lines are written in a cute anime-desk-pet voice and all live in the 台词 (lines) section at the top of `pet.py`.
+
 Settings and affection are saved to `config.json` (not tracked by git).
+
+### Tools (right-click → 小工具, or right-click the tray icon)
+
+- **Tray icon**: Naiwa's head in the notification area. Left-click to show/hide; right-click for "recall Naiwa" (if you lose it) and all the tools.
+- **Full-screen quiet mode**: when something is full screen (a game or a video), Naiwa hides and comes back afterwards.
+- **Pomodoro**: 25 minutes focus + 5 minutes break, on repeat. Naiwa stays quiet while you focus and pops up when time is up.
+- **Reminders**: enter a time (`15:30`, or `+20` for 20 minutes from now) and a note; Naiwa comes to tell you, even over full-screen apps.
+- **Break reminders and hourly chime**: regular nudges to drink water and move; a chime every hour on the hour.
+- **Computer status**: warns you about sustained high CPU, nearly full memory, or laptop battery dropping below 20% / 10%.
+- **Hunger and mood**: shown at the top of the right-click menu and slowly dropping over time. Feeding and eating files fill it up; head pats and play cheer it up; dropping it hurts its mood. It will grumble when hungry or sad.
 
 ### Files
 
 - `pet.py` - the pet itself. Lines (`LINES` etc.), laugh length (`LAUGH_SHORT_MS`), click laugh chance (`CLICK_LAUGH_CHANCE`) and voice usage (`VOICES`) are all at the top of the file
 - `cut_sprites.py` - turns the source images in `assets/src/` into sprites: splits the three-view sheet into `front` / `side` / `back`, resizes the pose images, and removes the grey background from the laugh gif into `laugh_sheet.png`. It also grafts legs onto half-body or cut-off images and recolours skin and belly in every sprite to match the three-view sheet (`COLOUR_REF`). Re-run it after changing images
+- `recycle.py` - sends files to the Windows Recycle Bin (used for eating files)
+- `shell_menu.py` - installs/removes the "让奶蛙吃掉" File Explorer context menu entry
+- `winsys.py` - reads full-screen state, CPU, memory and battery via built-in Windows APIs
 - `assets/src/` - source images (three-view sheet, crossed arms, kung fu, laugh gif)
 - `assets/` - processed sprites and laugh sound; `assets/voice/` - voice clips
 

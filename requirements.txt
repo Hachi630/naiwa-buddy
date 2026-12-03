@@ -2,3 +2,4 @@ PySide6>=6.5
 # 只有重新抠图（cut_sprites.py）时才需要
 Pillow>=10
 numpy>=1.24
+scipy>=1.10

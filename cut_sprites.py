@@ -29,14 +29,16 @@ CROPS = [
 POSES = [
     ("cross_arms.png", "cross_arms", 265),  # 原图是半身像，接上腿后的总高度
     ("kungfu.png", "kungfu", 250),
+    ("look.jpg", "look", 265),  # 侧身捧肚子看着你（白底，会自动抠图）
 ]
+MIRROR = {"look"}  # 这些姿势再镜像一张 xxx_right.png（原图朝左看）
 GRAFT_LEGS = {"cross_arms"}  # 这些姿势原图没有腿，从正面图接一双
 LAUGH_LEG_EXT = 36  # 大笑 gif 的腿在小腿处截断，往下接多长（小腿 + 脚）
 # 统一颜色：其他图都调成这几张的皮肤和肚皮颜色。设成 [] 就不调
 COLOUR_REF = ["front", "side", "back"]
 
 
-def remove_bg(img: Image.Image, min_light: int = 175, max_sat: int = 30) -> Image.Image:
+def remove_bg(img: Image.Image, min_light: int = 175, max_sat: int = 30, holes: bool = False) -> Image.Image:
     """去掉和边缘连通的浅色、低饱和背景（白底、灰底、地面阴影）。"""
     a = np.asarray(img.convert("RGB")).astype(int)
     mx, mn = a.max(axis=2), a.min(axis=2)
@@ -51,7 +53,17 @@ def remove_bg(img: Image.Image, min_light: int = 175, max_sat: int = 30) -> Imag
         if mask.getpixel(s) == 255:
             ImageDraw.floodfill(mask, s, 128)
 
-    alpha = Image.fromarray(np.where(np.asarray(mask) == 128, 0, 255).astype(np.uint8))
+    is_bg = np.asarray(mask) == 128
+    if holes:
+        # 被身体围住的大块纯白（比如两腿之间、脚碰在一起时），边缘填充够不到，单独找出来
+        from scipy import ndimage
+        white = (mn > 200) & ((mx - mn) < 25) & ~is_bg
+        labels, n = ndimage.label(white)
+        if n:
+            sizes = ndimage.sum(white, labels, range(1, n + 1))
+            big = np.nonzero(sizes > white.size * 0.0002)[0] + 1   # 太小的是眼睛高光，留着
+            is_bg |= np.isin(labels, big)
+    alpha = Image.fromarray(np.where(is_bg, 0, 255).astype(np.uint8))
     alpha = alpha.filter(ImageFilter.MinFilter(3))       # 收一下白边
     alpha = alpha.filter(ImageFilter.GaussianBlur(0.8))  # 边缘柔化
     rgba = img.convert("RGBA")
@@ -340,7 +352,9 @@ def graft_legs(bust: Image.Image, hip_ratio: float = 0.7, round_h: int = 260) ->
 
 def poses() -> None:
     for file, name, h in POSES:
-        img = Image.open(SRC / file).convert("RGBA")
+        img = Image.open(SRC / file)
+        # 没有透明背景的先抠白底（门槛放低一点，把脚下偏灰的地面阴影也去掉）
+        img = remove_bg(img, min_light=150, max_sat=50, holes=True) if img.mode != "RGBA" else img
         img = img.crop(img.getbbox())
         if name in GRAFT_LEGS:
             img = graft_legs(img)
@@ -349,6 +363,9 @@ def poses() -> None:
             img = match_colours([img], reference_colours())[0]
         img.save(OUT / f"{name}.png")
         print(f"{name}.png  {img.size}")
+        if name in MIRROR:
+            img.transpose(Image.FLIP_LEFT_RIGHT).save(OUT / f"{name}_right.png")
+            print(f"{name}_right.png")
 
 
 def laugh_gif() -> None:
@@ -376,7 +393,18 @@ def laugh_gif() -> None:
     print(f"laugh_sheet.png  {len(frames)} 帧，每帧 {w}x{h}")
 
 
+def make_icon() -> None:
+    """用正面图的头部做一个图标（右键菜单用）。"""
+    front = Image.open(OUT / "front.png")
+    w = front.width
+    s = round(w * 0.6)                 # 头部：顶部居中的正方形，小尺寸下也认得出眼睛
+    head = front.crop(((w - s) // 2, 0, (w + s) // 2, s))
+    head.save(OUT / "naiwa.ico", sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128)])
+    print("naiwa.ico")
+
+
 if __name__ == "__main__":
     three_view()
     poses()
     laugh_gif()
+    make_icon()
